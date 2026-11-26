@@ -1,0 +1,159 @@
+/* =========================================================
+   FinSmart - Modern Fintech Design System
+   ========================================================= */
+
+:root {
+    --fs-primary: #4f46e5;
+    --fs-primary-dark: #3730a3;
+    --fs-accent: #10b981;
+    --fs-sidebar-bg: #0f172a;
+    --fs-bg: #f4f6fb;
+    --fs-border: #e2e8f0;
+}
+
+body.finsmart-body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--fs-bg);
+    color: #0f172a;
+}
+
+.font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.fw-extrabold {
+    font-weight: 800;
+}
+
+.text-gradient {
+    background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.max-w-600 {
+    max-width: 600px;
+}
+
+/* Landing Hero & Cards */
+.hero-section {
+    background: radial-gradient(circle at top right, rgba(79, 70, 229, 0.08), transparent 45%),
+                radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.08), transparent 40%);
+}
+
+.icon-box {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fintech-hover-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.fintech-hover-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Portal Sidebar & Layout */
+.portal-sidebar {
+    width: 260px;
+    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+}
+
+.sidebar-link {
+    color: rgba(226, 232, 240, 0.78);
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-link:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.sidebar-link.active {
+    background: linear-gradient(90deg, rgba(79, 70, 229, 0.9), rgba(99, 102, 241, 0.75));
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 6px 14px rgba(79, 70, 229, 0.3);
+}
+
+.portal-topbar {
+    z-index: 1010;
+}
+
+.avatar-circle {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+}
+
+/* KPI Cards */
+.kpi-primary {
+    background: linear-gradient(135deg, #4f46e5 0%, #312e81 100%);
+}
+
+.kpi-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+}
+
+/* Form Controls */
+.form-control:focus,
+.form-select:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.15);
+}
+
+/* Responsive tweaks */
+@media (max-width: 991.98px) {
+    .portal-sidebar.offcanvas {
+        height: 100vh;
+        width: 270px;
+    }
+}
+
+/* Print Styles for Official Receipts */
+@media print {
+    .portal-sidebar,
+    .portal-topbar,
+    footer,
+    .no-print,
+    .alert {
+        display: none !important;
+    }
+
+    body,
+    .portal-content {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .receipt-sheet {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+    }
+}
