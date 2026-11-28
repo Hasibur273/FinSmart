@@ -9,8 +9,14 @@ require_once __DIR__ . '/../includes/auth.php';
 $admin = require_role('admin');
 $pdo   = getDB();
 
+$supportAvailable = finsmart_table_exists($pdo, 'support_tickets');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
+    if (!$supportAvailable) {
+        set_flash('warning', 'Support tickets table is not initialized yet. Please run database/migrate.php.');
+        redirect('admin/support.php');
+    }
     $ticketId = (int)($_POST['ticket_id'] ?? 0);
     $status   = (string)($_POST['status'] ?? 'resolved');
     $reply    = trim((string)($_POST['admin_reply'] ?? ''));
@@ -36,12 +42,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('admin/support.php');
 }
 
-$tickets = $pdo->query(
-    'SELECT t.*, u.full_name, u.email
-     FROM support_tickets t
-     JOIN users u ON u.id = t.user_id
-     ORDER BY FIELD(t.status, "open", "in_progress", "resolved"), t.created_at DESC'
-)->fetchAll();
+$tickets = [];
+if ($supportAvailable) {
+    $tickets = $pdo->query(
+        'SELECT t.*, u.full_name, u.email
+         FROM support_tickets t
+         JOIN users u ON u.id = t.user_id
+         ORDER BY FIELD(t.status, "open", "in_progress", "resolved"), t.created_at DESC'
+    )->fetchAll();
+}
 
 $pageTitle  = 'Support Tickets';
 $layoutMode = 'portal';
@@ -50,7 +59,13 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="d-grid gap-4">
-    <?php if (empty($tickets)): ?>
+    <?php if (!$supportAvailable): ?>
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <div class="alert alert-warning border-0 small mb-0">
+                The <code>support_tickets</code> table is not initialized yet. Run <code>database/migrate.php</code> to enable support ticket management.
+            </div>
+        </div>
+    <?php elseif (empty($tickets)): ?>
         <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">No support tickets found.</div>
     <?php else: ?>
         <?php foreach ($tickets as $t): ?>

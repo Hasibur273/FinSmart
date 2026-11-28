@@ -7,18 +7,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/config/database.php';
+if (PHP_SAPI !== 'cli') {
+    require_once __DIR__ . '/includes/auth.php';
+    require_role('admin');
+}
 
-$expectedTables = [
-    'users',
-    'accounts',
-    'transactions',
-    'savings_goals',
-    'monthly_budgets',
-    'scheduled_transfers',
-    'fraud_alerts',
-    'notifications',
-];
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/db_health.php';
+
+$expectedTables = array_keys(finsmart_required_schema());
+$expectedTables[] = 'schema_migrations';
 
 $status = [
     'connected'     => false,
@@ -31,6 +29,7 @@ $status = [
     'error_message' => null,
     'tables'        => [],
     'user_counts'   => [],
+    'health'        => null,
 ];
 
 try {
@@ -52,13 +51,16 @@ try {
         $status['server_time']   = (string)$info['server_time'];
     }
 
+    $health = finsmart_check_database_health($pdo, true);
+    $status['health'] = $health;
+
     // Check which expected tables exist using a prepared statement on information_schema
     $tblStmt = $pdo->prepare(
-        'SELECT TABLE_NAME, TABLE_ROWS
+        'SELECT TABLE_NAME
          FROM information_schema.TABLES
          WHERE TABLE_SCHEMA = ?'
     );
-    $tblStmt->execute([DB_NAME]);
+    $tblStmt->execute([$status['database']]);
     $foundTables = [];
     foreach ($tblStmt->fetchAll() as $row) {
         $foundTables[$row['TABLE_NAME']] = true;
@@ -66,8 +68,8 @@ try {
 
     foreach ($expectedTables as $tableName) {
         $exists = isset($foundTables[$tableName]);
-        $exactCount = null;
-        if ($exists) {
+        $exactCount = $health['table_counts'][$tableName] ?? null;
+        if ($exists && $exactCount === null) {
             $cntStmt = $pdo->prepare("SELECT COUNT(*) FROM `{$tableName}`");
             $cntStmt->execute();
             $exactCount = (int)$cntStmt->fetchColumn();
@@ -100,7 +102,8 @@ if (PHP_SAPI === 'cli') {
         foreach ($status['tables'] as $t) {
             echo sprintf(" - %-22s : %s\n", $t['name'], $t['exists'] ? "OK ({$t['rows']} rows)" : 'MISSING');
         }
-        exit(0);
+        echo 'Schema Health: ' . (($status['health']['healthy'] ?? false) ? 'HEALTHY' : 'ISSUES FOUND') . "\n";
+        exit(($status['health']['healthy'] ?? false) ? 0 : 1);
     }
     fwrite(STDERR, "ERROR: {$status['error_message']}\n");
     exit(1);
@@ -138,10 +141,21 @@ $escape = static fn(?string $v): string => htmlspecialchars((string)$v, ENT_QUOT
 
         <div class="card-body p-4">
             <?php if ($status['connected']): ?>
-                <div class="alert alert-success border-0 rounded-3 mb-4">
-                    <i class="bi bi-shield-check me-2"></i>
-                    PHP PDO successfully connected to <strong><?= $escape($status['database']) ?></strong> using prepared statements and exception mode.
-                </div>
+                <?php if (($status['health']['healthy'] ?? false) === true): ?>
+                    <div class="alert alert-success border-0 rounded-3 mb-4">
+                        <i class="bi bi-shield-check me-2"></i>
+                        PHP PDO successfully connected to <strong><?= $escape($status['database']) ?></strong> and all 11 FinSmart schema tables are healthy.
+                    </div>
+                <?php else: ?>
+                    <div class="alert alert-warning border-0 rounded-3 mb-4">
+                        <h2 class="h6 fw-bold mb-1"><i class="bi bi-exclamation-triangle me-1"></i> Connected, but Schema Repair Needed</h2>
+                        <p class="small mb-2">
+                            Database <strong><?= $escape($status['database']) ?></strong> is missing one or more required/optional tables or columns.
+                            Run the non-destructive migration script to create any missing tables without affecting existing data:
+                        </p>
+                        <pre class="bg-dark text-white rounded-3 p-2 small mb-0">C:\xampp\php\php.exe C:\xampp\htdocs\FinSmart\database\migrate.php</pre>
+                    </div>
+                <?php endif; ?>
 
                 <div class="row g-3 mb-4">
                     <div class="col-sm-6 col-md-3">
@@ -170,7 +184,7 @@ $escape = static fn(?string $v): string => htmlspecialchars((string)$v, ENT_QUOT
                     </div>
                 </div>
 
-                <h2 class="h6 fw-bold mb-3">Schema Tables Verification (8 Expected Tables)</h2>
+                <h2 class="h6 fw-bold mb-3">Schema Tables Verification (<?= count($status['tables']) ?> Expected Tables)</h2>
                 <div class="table-responsive mb-4">
                     <table class="table table-sm table-bordered align-middle mb-0">
                         <thead class="table-light">
@@ -219,11 +233,13 @@ $escape = static fn(?string $v): string => htmlspecialchars((string)$v, ENT_QUOT
                     <h2 class="h6 fw-bold mb-1">Connection Failed</h2>
                     <p class="mb-0 small"><?= $escape($status['error_message']) ?></p>
                 </div>
-                <h2 class="h6 fw-bold">Troubleshooting Checklist:</h2>
+                <h2 class="h6 fw-bold">Troubleshooting &amp; Fresh Setup Checklist:</h2>
                 <ol class="small text-muted mb-0">
-                    <li>Open the <strong>XAMPP Control Panel</strong> and ensure <strong>MySQL</strong> is running (green status on port 3306).</li>
-                    <li>Open <code>http://localhost/phpmyadmin</code> and import <code>database/finsmart.sql</code> to create <code>finsmart_db</code>.</li>
-                    <li>Verify <code>config/config.php</code> matches your MySQL credentials (<code>localhost</code>, user <code>root</code>, empty password).</li>
+                    <li>Open the <strong>XAMPP Control Panel</strong> and start <strong>Apache</strong> and <strong>MySQL</strong> (port 3306).</li>
+                    <li>Open <code>http://localhost/phpmyadmin</code>, create or select <code>finsmart_db</code>, and import <code>database/finsmart.sql</code> (creates all 11 tables and demo seed accounts).</li>
+                    <li>Optionally run the idempotent migration runner to register/repair tables safely without deleting existing data:<br>
+                        <code>C:\xampp\php\php.exe C:\xampp\htdocs\FinSmart\database\migrate.php</code></li>
+                    <li>Verify <code>config/config.php</code> matches your MySQL credentials (default XAMPP: host <code>localhost</code>, user <code>root</code>, empty password).</li>
                 </ol>
             <?php endif; ?>
         </div>

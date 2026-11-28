@@ -1,0 +1,23 @@
+# FinSmart - Root Web Security Hardening
+Options -Indexes
+
+<IfModule mod_alias.c>
+    RedirectMatch 403 (?i)/\.git(/|$)
+    RedirectMatch 403 (?i)/\.gitattributes$
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^\.git(/|$) - [F,L,NC]
+    RewriteRule ^\.gitattributes$ - [F,L,NC]
+</IfModule>
+
+<FilesMatch "(^\.ht|^\.git|\.(sql|log|bak|md)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

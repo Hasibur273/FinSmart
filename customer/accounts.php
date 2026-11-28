@@ -33,9 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $limit  = $type === 'business' ? 25000.00 : 10000.00;
 
         $pdo->prepare(
-            'INSERT INTO accounts (user_id, account_number, account_type, balance, currency, interest_rate, daily_transfer_limit, status)
-             VALUES (?, ?, ?, 0.00, ?, ?, ?, ?)'
-        )->execute([$user['id'], $accNum, $type, APP_CURRENCY, $rate, $limit, 'active']);
+            'INSERT INTO accounts (user_id, account_number, account_type, balance, currency, interest_rate, daily_transfer_limit, approval_status, status)
+             VALUES (?, ?, ?, 0.00, ?, ?, ?, ?, ?)'
+        )->execute([$user['id'], $accNum, $type, APP_CURRENCY, $rate, $limit, 'approved', 'active']);
 
         create_notification($pdo, (int)$user['id'], 'New Account Opened', "Your new {$type} account ({$accNum}) is ready.", 'success');
         log_audit($pdo, (int)$user['id'], 'ACCOUNT_OPENED', "Opened {$type} account {$accNum}");

@@ -120,25 +120,42 @@ document.addEventListener('DOMContentLoaded', () => {
     const verifyBtn = document.getElementById('verifyAccountBtn');
     const lookupResult = document.getElementById('accountLookupResult');
 
+    const renderLookupStatus = (className, iconClass, text) => {
+        if (!lookupResult) return;
+        const span = document.createElement('span');
+        span.className = className;
+        if (iconClass) {
+            const icon = document.createElement('i');
+            icon.className = iconClass;
+            span.appendChild(icon);
+        }
+        span.appendChild(document.createTextNode(text));
+        lookupResult.replaceChildren(span);
+    };
+
     const lookupAccount = async () => {
         if (!toAccInput || !lookupResult) return;
         const accNum = toAccInput.value.trim().toUpperCase();
         if (accNum.length < 6) {
-            lookupResult.innerHTML = '';
+            lookupResult.replaceChildren();
             return;
         }
-        lookupResult.innerHTML = '<span class="text-muted">Checking FinSmart directory...</span>';
+        renderLookupStatus('text-muted', '', 'Checking FinSmart directory...');
         try {
             const resp = await fetch(`${baseUrl}/transactions/lookup_account.php?account_number=${encodeURIComponent(accNum)}`);
             const data = await resp.json();
             if (data.found) {
-                const badgeClass = data.status === 'active' ? 'text-success' : 'text-danger';
-                lookupResult.innerHTML = `<span class="${badgeClass} fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>${data.holder_name} (${data.account_type} &bull; ${data.status})</span>`;
+                const badgeClass = data.status === 'active' ? 'text-success fw-semibold' : 'text-danger fw-semibold';
+                renderLookupStatus(
+                    badgeClass,
+                    'bi bi-check-circle-fill me-1',
+                    `${data.holder_name} (${data.account_type} \u2022 ${data.status})`
+                );
             } else {
-                lookupResult.innerHTML = `<span class="text-danger"><i class="bi bi-exclamation-circle me-1"></i>${data.message}</span>`;
+                renderLookupStatus('text-danger', 'bi bi-exclamation-circle me-1', data.message || 'Account not found.');
             }
         } catch (_) {
-            lookupResult.innerHTML = '<span class="text-muted">Unable to verify account right now.</span>';
+            renderLookupStatus('text-muted', '', 'Unable to verify account right now.');
         }
     };
 

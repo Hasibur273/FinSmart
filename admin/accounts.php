@@ -45,38 +45,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Insufficient account balance for debit adjustment.');
             }
 
-            $newBal = $type === 'deposit'
-                ? round((float)$acc['balance'] + $amount, 2)
-                : round((float)$acc['balance'] - $amount, 2);
+            $balanceBefore = round((float)$acc['balance'], 2);
+            $newBal        = $type === 'deposit'
+                ? round($balanceBefore + $amount, 2)
+                : round($balanceBefore - $amount, 2);
 
             $pdo->prepare('UPDATE accounts SET balance = ? WHERE id = ?')->execute([$newBal, $accId]);
-            $ref = generate_reference('ADJ');
+            $ref     = generate_reference('ADJ');
+            $txnType = $type === 'deposit' ? 'deposit' : 'transfer';
+            $adjDesc = mb_substr($memo ?: 'Administrative Balance Adjustment', 0, 255);
 
             $pdo->prepare(
-                'INSERT INTO transactions (reference_no, from_account_id, to_account_id, initiated_by, transaction_type, category, amount, fee, balance_after_sender, balance_after_receiver, description, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, ?, ?)'
+                'INSERT INTO transactions (
+                    reference_no, account_id, related_account_id, user_id,
+                    transaction_type, category, amount, fee,
+                    balance_before, balance_after, description,
+                    fraud_risk_status, status, created_at
+                 ) VALUES (?, ?, NULL, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, ?, NOW())'
             )->execute([
                 $ref,
-                $type === 'withdrawal' ? $accId : null,
-                $type === 'deposit' ? $accId : null,
-                $admin['id'],
-                $type,
-                'Admin Adjustment',
+                $accId,
+                (int)$acc['user_id'],
+                $txnType,
+                'Others',
                 $amount,
-                $type === 'withdrawal' ? $newBal : null,
-                $type === 'deposit' ? $newBal : null,
-                $memo ?: 'Administrative Balance Adjustment',
+                $balanceBefore,
+                $newBal,
+                $adjDesc,
+                'low',
                 'completed',
             ]);
+            $adjTxnId = (int)$pdo->lastInsertId();
 
             create_notification(
                 $pdo,
                 (int)$acc['user_id'],
                 'Account Adjustment Posted',
-                ($type === 'deposit' ? 'Credit of ' : 'Debit of ') . format_currency($amount) . " on {$acc['account_number']} (Ref: {$ref}).",
+                ($type === 'deposit' ? 'Credit of ' : 'Debit of ') . format_bdt($amount) . " on {$acc['account_number']} (Ref: {$ref}).",
                 $type === 'deposit' ? 'success' : 'warning'
             );
-            log_audit($pdo, (int)$admin['id'], 'ADMIN_ADJUSTMENT', "Ref {$ref}: {$type} $" . number_format($amount, 2) . " on {$acc['account_number']}");
+            evaluate_low_balance_alert($pdo, (int)$acc['user_id'], $acc['account_number'], $newBal, $adjTxnId);
+            log_audit($pdo, (int)$admin['id'], 'ADMIN_ADJUSTMENT', "Ref {$ref}: {$type} " . format_bdt($amount) . " on {$acc['account_number']}");
             $pdo->commit();
             set_flash('success', "Adjustment posted ({$ref}).");
         } catch (Throwable $e) {

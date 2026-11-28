@@ -9,8 +9,14 @@ require_once __DIR__ . '/../includes/auth.php';
 $admin = require_role('admin');
 $pdo   = getDB();
 
+$loansAvailable = finsmart_table_exists($pdo, 'loans');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
+    if (!$loansAvailable) {
+        set_flash('warning', 'The loans table is not initialized yet. Please run database/migrate.php.');
+        redirect('admin/loans.php');
+    }
     $loanId   = (int)($_POST['loan_id'] ?? 0);
     $decision = (string)($_POST['decision'] ?? '');
 
@@ -38,8 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Customer disbursement account is not active.');
             }
 
-            $principal = (float)$loan['principal_amount'];
-            $newBal    = round((float)$acc['balance'] + $principal, 2);
+            $principal     = round((float)$loan['principal_amount'], 2);
+            $balanceBefore = round((float)$acc['balance'], 2);
+            $newBal        = round($balanceBefore + $principal, 2);
 
             $pdo->prepare('UPDATE accounts SET balance = ? WHERE id = ?')->execute([$newBal, (int)$acc['id']]);
             $pdo->prepare("UPDATE loans SET status = 'approved', reviewed_by = ?, reviewed_at = NOW() WHERE id = ?")
@@ -47,28 +54,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $ref = generate_reference('LND');
             $pdo->prepare(
-                'INSERT INTO transactions (reference_no, from_account_id, to_account_id, initiated_by, transaction_type, category, amount, fee, balance_after_sender, balance_after_receiver, description, status)
-                 VALUES (?, NULL, ?, ?, ?, ?, ?, 0.00, NULL, ?, ?, ?)'
+                'INSERT INTO transactions (
+                    reference_no, account_id, related_account_id, user_id,
+                    transaction_type, category, amount, fee,
+                    balance_before, balance_after, description,
+                    fraud_risk_status, status, created_at
+                 ) VALUES (?, ?, NULL, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, ?, NOW())'
             )->execute([
                 $ref,
                 (int)$acc['id'],
-                $admin['id'],
-                'loan_disbursement',
-                'Loan',
+                (int)$loan['user_id'],
+                'deposit',
+                'Others',
                 $principal,
+                $balanceBefore,
                 $newBal,
-                "Loan Disbursement ({$loan['loan_reference']})",
+                mb_substr("Loan Disbursement ({$loan['loan_reference']})", 0, 255),
+                'low',
                 'completed',
             ]);
+            $disbTxnId = (int)$pdo->lastInsertId();
 
             create_notification(
                 $pdo,
                 (int)$loan['user_id'],
                 'Loan Approved & Disbursed!',
-                "Your {$loan['loan_type']} loan ({$loan['loan_reference']}) for " . format_currency($principal) . " has been credited to {$acc['account_number']}.",
+                "Your {$loan['loan_type']} loan ({$loan['loan_reference']}) for " . format_bdt($principal) . " has been credited to {$acc['account_number']}.",
                 'success'
             );
-            log_audit($pdo, (int)$admin['id'], 'LOAN_APPROVED', "Approved & disbursed {$loan['loan_reference']} ($" . number_format($principal, 2) . ')');
+            evaluate_low_balance_alert($pdo, (int)$loan['user_id'], $acc['account_number'], $newBal, $disbTxnId);
+            log_audit($pdo, (int)$admin['id'], 'LOAN_APPROVED', "Approved & disbursed {$loan['loan_reference']} (" . format_bdt($principal) . ')');
             set_flash('success', "Loan {$loan['loan_reference']} approved and disbursed ({$ref}).");
         } else {
             $pdo->prepare("UPDATE loans SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE id = ?")
@@ -95,13 +110,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('admin/loans.php');
 }
 
-$loans = $pdo->query(
-    'SELECT l.*, u.full_name, u.email, a.account_number
-     FROM loans l
-     JOIN users u ON u.id = l.user_id
-     JOIN accounts a ON a.id = l.account_id
-     ORDER BY FIELD(l.status, "pending", "approved", "paid_off", "rejected"), l.created_at DESC'
-)->fetchAll();
+$loans = [];
+if ($loansAvailable) {
+    $loans = $pdo->query(
+        'SELECT l.*, u.full_name, u.email, a.account_number
+         FROM loans l
+         JOIN users u ON u.id = l.user_id
+         JOIN accounts a ON a.id = l.account_id
+         ORDER BY FIELD(l.status, "pending", "approved", "paid_off", "rejected"), l.created_at DESC'
+    )->fetchAll();
+}
 
 $pageTitle  = 'Loan Underwriting';
 $layoutMode = 'portal';
@@ -111,6 +129,11 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="card border-0 shadow-sm rounded-4 p-4">
     <h5 class="fw-bold mb-3">Loan Applications &amp; Active Portfolio</h5>
+    <?php if (!$loansAvailable): ?>
+        <div class="alert alert-warning border-0 small mb-0">
+            The <code>loans</code> table is not initialized yet. Run <code>database/migrate.php</code> to enable loan underwriting.
+        </div>
+    <?php else: ?>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 small">
             <thead class="table-light text-muted text-uppercase">
@@ -166,6 +189,7 @@ require_once __DIR__ . '/../includes/header.php';
             </tbody>
         </table>
     </div>
+    <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -23,6 +23,7 @@ require_once __DIR__ . '/../includes/functions.php';
  */
 function run_scheduled_transfers(PDO $pdo, ?int $triggeredByUserId = null, ?int $onlyScheduleId = null): array
 {
+    finsmart_require_healthy_schema($pdo, ['accounts', 'transactions', 'scheduled_transfers', 'notifications']);
     $summary           = ['processed' => 0, 'succeeded' => 0, 'failed' => 0, 'skipped' => 0, 'messages' => []];
     $allowedCategories = ['Food', 'Bills', 'Education', 'Shopping', 'Others'];
     $today             = date('Y-m-d');

@@ -9,8 +9,14 @@ require_once __DIR__ . '/../includes/auth.php';
 $user = require_role('customer');
 $pdo  = getDB();
 
+$loansAvailable = finsmart_table_exists($pdo, 'loans');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'apply_loan') {
     require_csrf();
+    if (!$loansAvailable) {
+        set_flash('warning', 'Smart Loans module is not initialized yet. Please run database/migrate.php.');
+        redirect('customer/loans.php');
+    }
 
     $loanType  = (string)($_POST['loan_type'] ?? 'personal');
     $accountId = (int)($_POST['account_id'] ?? 0);
@@ -50,15 +56,18 @@ $acctStmt = $pdo->prepare("SELECT * FROM accounts WHERE user_id = ? AND status =
 $acctStmt->execute([$user['id']]);
 $accounts = $acctStmt->fetchAll();
 
-$loanStmt = $pdo->prepare(
-    'SELECT l.*, a.account_number
-     FROM loans l
-     JOIN accounts a ON a.id = l.account_id
-     WHERE l.user_id = ?
-     ORDER BY l.created_at DESC'
-);
-$loanStmt->execute([$user['id']]);
-$loans = $loanStmt->fetchAll();
+$loans = [];
+if ($loansAvailable) {
+    $loanStmt = $pdo->prepare(
+        'SELECT l.*, a.account_number
+         FROM loans l
+         JOIN accounts a ON a.id = l.account_id
+         WHERE l.user_id = ?
+         ORDER BY l.created_at DESC'
+    );
+    $loanStmt->execute([$user['id']]);
+    $loans = $loanStmt->fetchAll();
+}
 
 $pageTitle  = 'Smart Loans';
 $layoutMode = 'portal';
@@ -70,7 +79,9 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="col-lg-8">
         <div class="card border-0 shadow-sm rounded-4 p-4">
             <h5 class="fw-bold mb-3">My Loan Portfolio</h5>
-            <?php if (empty($loans)): ?>
+            <?php if (!$loansAvailable): ?>
+                <div class="alert alert-warning border-0 small mb-0">The <code>loans</code> table is not initialized yet. Run <code>database/migrate.php</code> to enable Smart Loans.</div>
+            <?php elseif (empty($loans)): ?>
                 <div class="text-center text-muted py-5 small">You have no loan applications yet. Use the form on the right to apply.</div>
             <?php else: ?>
                 <div class="d-grid gap-3">

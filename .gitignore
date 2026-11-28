@@ -1,0 +1,47 @@
+# Environment & local secret overrides
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+error_log
+php_error.log
+
+# IDE & editor directories/files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files & sensitive database backups/dumps
+*.tmp
+*.temp
+*.bak
+*.old
+*.orig
+*.dump
+*backup*.sql
+*.sql.gz
+*.sql.zip
+*.zip
+*.tar.gz
+
+# Dependency / build caches
+vendor/
+node_modules/
+.phpunit.result.cache
+
+# Keep required schema and demo seed SQL files tracked
+!database/finsmart.sql
+!database/migration_*.sql
+!database/migrations/*.sql

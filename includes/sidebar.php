@@ -40,7 +40,7 @@ $renderSidebarMenu = static function (array $items, string $activeNav, string $r
         <img src="<?= e(base_url('assets/images/logo.svg')) ?>" alt="FinSmart" width="34" height="34">
         <div>
             <div class="fw-bold fs-5 text-white lh-1">Fin<span class="text-info">Smart</span></div>
-            <div class="text-white-50" style="font-size: 0.7rem;"><?= $role === 'admin' ? 'Admin Portal' : 'Digital Banking' ?></div>
+            <div class="text-white-50 lh-sm mt-1" style="font-size: 0.7rem;">Smart Banking &amp; Financial Analytics Platform</div>
         </div>
     </div>
 

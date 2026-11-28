@@ -99,6 +99,8 @@ function refresh_user_session(): void
  */
 function require_login(): array
 {
+    finsmart_require_healthy_schema(getDB(), ['users']);
+
     if (!is_logged_in()) {
         set_flash('warning', 'Please sign in to access your FinSmart dashboard.');
         redirect('login.php');

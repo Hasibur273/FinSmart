@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/db_health.php';
 
 /**
  * HTML-escape output safely.
@@ -244,12 +245,29 @@ function create_notification(PDO $pdo, int $userId, string $title, string $messa
 }
 
 /**
- * Record a security/audit event without relying on tables outside the 8-table core schema.
+ * Record a security/audit event in `audit_logs` (when available) and PHP error_log.
+ * Never throws or interrupts application workflows if `audit_logs` is missing.
  */
 function log_audit(PDO $pdo, ?int $userId, string $action, string $details = ''): void
 {
-    $ip = PHP_SAPI === 'cli' ? 'CLI' : ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
-    error_log(sprintf('[FinSmart Audit] user=%s ip=%s action=%s details=%s', $userId ?? 'guest', $ip, $action, mb_substr($details, 0, 255)));
+    $ip          = mb_substr(PHP_SAPI === 'cli' ? 'CLI' : ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
+    $cleanAction = mb_substr(trim($action), 0, 80);
+    $cleanDetail = $details !== '' ? mb_substr(trim($details), 0, 255) : null;
+
+    error_log(sprintf('[FinSmart Audit] user=%s ip=%s action=%s details=%s', $userId ?? 'guest', $ip, $cleanAction, $cleanDetail ?? ''));
+
+    if (!finsmart_table_exists($pdo, 'audit_logs')) {
+        return;
+    }
+
+    try {
+        $stmt = $pdo->prepare(
+            'INSERT INTO audit_logs (user_id, action, details, ip_address) VALUES (?, ?, ?, ?)'
+        );
+        $stmt->execute([$userId, $cleanAction, $cleanDetail, $ip]);
+    } catch (Throwable $e) {
+        error_log('[FinSmart Audit DB Warning] ' . $e->getMessage());
+    }
 }
 
 /**

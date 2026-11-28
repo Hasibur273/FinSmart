@@ -408,6 +408,79 @@ try {
         $pdo->commit();
         set_flash('success', 'Savings goal updated with ' . format_bdt($amount) . ($ref !== '' ? " (Ref: {$ref})." : '.'));
         redirect($returnPath);
+
+    } elseif ($action === 'loan_repayment') {
+        if (!finsmart_table_exists($pdo, 'loans')) {
+            throw new RuntimeException('Smart Loans table is not initialized yet. Please run database/migrate.php.');
+        }
+        $loanId        = (int)($_POST['loan_id'] ?? 0);
+        $fromAccountId = (int)($_POST['account_id'] ?? 0);
+
+        $loanStmt = $pdo->prepare('SELECT * FROM loans WHERE id = ? AND user_id = ? FOR UPDATE');
+        $loanStmt->execute([$loanId, $user['id']]);
+        $loan = $loanStmt->fetch();
+
+        if (!$loan || $loan['status'] !== 'approved' || (float)$loan['remaining_balance'] <= 0) {
+            throw new RuntimeException('Selected loan is not eligible for repayment.');
+        }
+
+        $accStmt = $pdo->prepare('SELECT * FROM accounts WHERE id = ? AND user_id = ? FOR UPDATE');
+        $accStmt->execute([$fromAccountId, $user['id']]);
+        $acc = $accStmt->fetch();
+
+        if (!$acc || $acc['approval_status'] !== 'approved' || $acc['status'] !== 'active') {
+            throw new RuntimeException('Selected repayment account is invalid or inactive.');
+        }
+
+        $remaining = round((float)$loan['remaining_balance'], 2);
+        $payAmount = min($amount, $remaining);
+        if ((float)$acc['balance'] < $payAmount) {
+            throw new RuntimeException('Insufficient funds in account ' . $acc['account_number'] . '.');
+        }
+
+        $before       = round((float)$acc['balance'], 2);
+        $after        = round($before - $payAmount, 2);
+        $newRemaining = round($remaining - $payAmount, 2);
+        $newLoanState = $newRemaining <= 0.00 ? 'paid_off' : 'approved';
+
+        $pdo->prepare('UPDATE accounts SET balance = ? WHERE id = ?')->execute([$after, $fromAccountId]);
+        $pdo->prepare('UPDATE loans SET remaining_balance = ?, status = ? WHERE id = ?')
+            ->execute([$newRemaining, $newLoanState, $loanId]);
+
+        $pdo->prepare(
+            'INSERT INTO transactions (
+                reference_no, account_id, related_account_id, user_id,
+                transaction_type, category, amount, fee,
+                balance_before, balance_after, description,
+                fraud_risk_status, status, created_at
+             ) VALUES (?, ?, NULL, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, ?, NOW())'
+        )->execute([
+            $ref,
+            $fromAccountId,
+            (int)$user['id'],
+            'transfer',
+            'Bills',
+            $payAmount,
+            $before,
+            $after,
+            mb_substr("Loan Repayment ({$loan['loan_reference']})", 0, 255),
+            'low',
+            'completed',
+        ]);
+        $payTxnId = (int)$pdo->lastInsertId();
+
+        create_notification(
+            $pdo,
+            (int)$user['id'],
+            $newLoanState === 'paid_off' ? 'Loan Paid Off!' : 'Loan Payment Processed',
+            format_bdt($payAmount) . " applied to loan {$loan['loan_reference']}. Remaining: " . format_bdt($newRemaining) . '.',
+            'success'
+        );
+        log_audit($pdo, (int)$user['id'], 'LOAN_REPAYMENT', "Ref {$ref}: Paid " . format_bdt($payAmount) . " toward {$loan['loan_reference']}");
+
+        if (evaluate_low_balance_alert($pdo, (int)$user['id'], $acc['account_number'], $after, $payTxnId)) {
+            $lowBalanceNotice = ' Warning: Your account balance is below 500 BDT. Available balance: ' . format_bdt($after);
+        }
     } else {
         throw new RuntimeException('Unsupported transaction action.');
     }

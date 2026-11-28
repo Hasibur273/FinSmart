@@ -9,11 +9,17 @@ require_once __DIR__ . '/../includes/auth.php';
 $user = require_role('customer');
 $pdo  = getDB();
 
+$supportAvailable = finsmart_table_exists($pdo, 'support_tickets');
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
     $action = (string)($_POST['action'] ?? '');
 
     if ($action === 'create_ticket') {
+        if (!$supportAvailable) {
+            set_flash('warning', 'Support tickets module is not initialized yet. Please run database/migrate.php.');
+            redirect('customer/support.php');
+        }
         $subject  = trim((string)($_POST['subject'] ?? ''));
         $category = (string)($_POST['category'] ?? 'general');
         $message  = trim((string)($_POST['message'] ?? ''));
@@ -34,9 +40,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$tktStmt = $pdo->prepare('SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC');
-$tktStmt->execute([$user['id']]);
-$tickets = $tktStmt->fetchAll();
+$tickets = [];
+if ($supportAvailable) {
+    $tktStmt = $pdo->prepare('SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC');
+    $tktStmt->execute([$user['id']]);
+    $tickets = $tktStmt->fetchAll();
+}
 
 $notifStmt = $pdo->prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 25');
 $notifStmt->execute([$user['id']]);
@@ -52,7 +61,9 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
             <h5 class="fw-bold mb-3">My Support Tickets</h5>
-            <?php if (empty($tickets)): ?>
+            <?php if (!$supportAvailable): ?>
+                <div class="alert alert-warning border-0 small mb-0">Support tickets table is not initialized yet. Run <code>database/migrate.php</code> to enable support tickets.</div>
+            <?php elseif (empty($tickets)): ?>
                 <p class="text-muted small mb-0">No support inquiries submitted yet.</p>
             <?php else: ?>
                 <div class="d-grid gap-3">

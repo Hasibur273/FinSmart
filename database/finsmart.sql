@@ -12,6 +12,10 @@ USE `finsmart_db`;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `schema_migrations`;
+DROP TABLE IF EXISTS `audit_logs`;
+DROP TABLE IF EXISTS `support_tickets`;
+DROP TABLE IF EXISTS `loans`;
 DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `fraud_alerts`;
 DROP TABLE IF EXISTS `scheduled_transfers`;
@@ -284,6 +288,109 @@ CREATE TABLE `notifications` (
   CONSTRAINT `fk_notif_alert`
     FOREIGN KEY (`related_fraud_alert_id`) REFERENCES `fraud_alerts` (`id`)
     ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 9. Loans Table
+--    Customer loan applications, underwriting status, and repayment tracking.
+-- ============================================================================
+CREATE TABLE `loans` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `account_id` BIGINT UNSIGNED NOT NULL,
+  `loan_reference` VARCHAR(32) NOT NULL,
+  `loan_type` ENUM('personal', 'home', 'auto', 'education', 'business') NOT NULL DEFAULT 'personal',
+  `principal_amount` DECIMAL(15,2) NOT NULL,
+  `interest_rate` DECIMAL(5,2) NOT NULL,
+  `term_months` SMALLINT UNSIGNED NOT NULL,
+  `monthly_payment` DECIMAL(15,2) NOT NULL,
+  `remaining_balance` DECIMAL(15,2) NOT NULL,
+  `purpose` VARCHAR(255) NOT NULL,
+  `status` ENUM('pending', 'approved', 'rejected', 'paid_off') NOT NULL DEFAULT 'pending',
+  `reviewed_by` BIGINT UNSIGNED DEFAULT NULL,
+  `reviewed_at` DATETIME DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_loans_reference` (`loan_reference`),
+  KEY `idx_loans_user_status` (`user_id`, `status`, `created_at`),
+  KEY `idx_loans_account` (`account_id`),
+  KEY `idx_loans_reviewer` (`reviewed_by`),
+  CONSTRAINT `chk_loans_principal_pos` CHECK (`principal_amount` > 0.00),
+  CONSTRAINT `chk_loans_rate_nonneg` CHECK (`interest_rate` >= 0.00),
+  CONSTRAINT `chk_loans_term_pos` CHECK (`term_months` > 0),
+  CONSTRAINT `chk_loans_payment_pos` CHECK (`monthly_payment` > 0.00),
+  CONSTRAINT `chk_loans_remaining_nonneg` CHECK (`remaining_balance` >= 0.00),
+  CONSTRAINT `fk_loans_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_loans_account`
+    FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_loans_reviewer`
+    FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 10. Support Tickets Table
+--     Customer support inquiries and administrator resolution workflow.
+-- ============================================================================
+CREATE TABLE `support_tickets` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `subject` VARCHAR(150) NOT NULL,
+  `category` ENUM('account', 'transaction', 'loan', 'security', 'general') NOT NULL DEFAULT 'general',
+  `message` TEXT NOT NULL,
+  `status` ENUM('open', 'in_progress', 'resolved') NOT NULL DEFAULT 'open',
+  `admin_reply` TEXT DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_tickets_user_created` (`user_id`, `created_at`),
+  KEY `idx_tickets_status_created` (`status`, `created_at`),
+  CONSTRAINT `fk_tickets_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 11. Audit Logs Table
+--     Security, authentication, and administrative action trail.
+-- ============================================================================
+CREATE TABLE `audit_logs` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED DEFAULT NULL,
+  `action` VARCHAR(80) NOT NULL,
+  `details` VARCHAR(255) DEFAULT NULL,
+  `ip_address` VARCHAR(45) NOT NULL DEFAULT '0.0.0.0',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_user_created` (`user_id`, `created_at`),
+  KEY `idx_audit_created` (`created_at`),
+  CONSTRAINT `fk_audit_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- 12. Schema Migrations Tracking Table
+--     Used by database/migrate.php for safe, repeatable CLI migrations.
+-- ============================================================================
+CREATE TABLE `schema_migrations` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `version` VARCHAR(20) NOT NULL,
+  `filename` VARCHAR(180) NOT NULL,
+  `checksum` CHAR(64) NOT NULL,
+  `status` ENUM('started', 'applied', 'failed') NOT NULL DEFAULT 'started',
+  `executed_at` DATETIME DEFAULT NULL,
+  `execution_ms` INT UNSIGNED NOT NULL DEFAULT 0,
+  `error_message` VARCHAR(500) DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_schema_migrations_version` (`version`),
+  UNIQUE KEY `uq_schema_migrations_filename` (`filename`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================

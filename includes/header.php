@@ -12,9 +12,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth.php';
 
-$pageTitle  = $pageTitle ?? APP_NAME;
-$layoutMode = $layoutMode ?? (is_logged_in() ? 'portal' : 'public');
-$activeNav  = $activeNav ?? '';
+$pageTitle         = $pageTitle ?? APP_NAME;
+$layoutMode        = $layoutMode ?? (is_logged_in() ? 'portal' : 'public');
+$activeNav         = $activeNav ?? '';
+$showBrandSubtitle = !empty($showBrandSubtitle);
 $flash      = get_flash();
 $authUser   = current_user();
 
@@ -24,18 +25,21 @@ $unreadCount = 0;
 if ($layoutMode === 'portal' && $authUser) {
     try {
         $pdo = getDB();
-        $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');
-        $cntStmt->execute([$authUser['id']]);
-        $unreadCount = (int)$cntStmt->fetchColumn();
+        if (finsmart_table_exists($pdo, 'notifications')) {
+            $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');
+            $cntStmt->execute([$authUser['id']]);
+            $unreadCount = (int)$cntStmt->fetchColumn();
 
-        $notifStmt = $pdo->prepare(
-            'SELECT id, title, message, type, is_read, created_at
-             FROM notifications WHERE user_id = ? AND is_read = 0
-             ORDER BY created_at DESC LIMIT 5'
-        );
-        $notifStmt->execute([$authUser['id']]);
-        $unreadNotifications = $notifStmt->fetchAll();
+            $notifStmt = $pdo->prepare(
+                'SELECT id, title, message, type, is_read, created_at
+                 FROM notifications WHERE user_id = ? AND is_read = 0
+                 ORDER BY created_at DESC LIMIT 5'
+            );
+            $notifStmt->execute([$authUser['id']]);
+            $unreadNotifications = $notifStmt->fetchAll();
+        }
     } catch (Throwable $e) {
+        error_log('[FinSmart Header Notifications Warning] ' . $e->getMessage());
         $unreadCount = 0;
         $unreadNotifications = [];
     }
@@ -70,9 +74,16 @@ if ($layoutMode === 'portal' && $authUser) {
 <?php if ($layoutMode === 'public'): ?>
 <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom sticky-top py-3">
     <div class="container">
-        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold fs-4 text-dark" href="<?= e(base_url('index.php')) ?>">
-            <img src="<?= e(base_url('assets/images/logo.svg')) ?>" alt="FinSmart Logo" width="36" height="36">
-            <span>Fin<span class="text-primary">Smart</span></span>
+        <a class="navbar-brand d-flex align-items-center gap-2 text-dark<?= $showBrandSubtitle ? ' me-2' : ' fw-bold fs-4' ?>"<?= $showBrandSubtitle ? ' style="min-width: 0; max-width: calc(100% - 3.5rem);"' : '' ?> href="<?= e(base_url('index.php')) ?>">
+            <img src="<?= e(base_url('assets/images/logo.svg')) ?>" alt="FinSmart Logo" width="36" height="36"<?= $showBrandSubtitle ? ' class="flex-shrink-0"' : '' ?>>
+            <?php if ($showBrandSubtitle): ?>
+                <span class="d-flex flex-column" style="min-width: 0;">
+                    <span class="fw-bold fs-4 lh-1">Fin<span class="text-primary">Smart</span></span>
+                    <span class="text-muted fw-normal lh-sm mt-1 text-wrap" style="font-size: 0.7rem;">Smart Banking &amp; Financial Analytics Platform</span>
+                </span>
+            <?php else: ?>
+                <span>Fin<span class="text-primary">Smart</span></span>
+            <?php endif; ?>
         </a>
         <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavbar" aria-controls="publicNavbar" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>

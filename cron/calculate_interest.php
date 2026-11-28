@@ -7,6 +7,11 @@
 
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    http_response_code(403);
+    exit('Forbidden: This interest processor can only be executed via CLI or an authorized admin trigger.');
+}
+
 require_once __DIR__ . '/../includes/functions.php';
 
 /**
@@ -16,6 +21,7 @@ require_once __DIR__ . '/../includes/functions.php';
  */
 function run_monthly_interest(PDO $pdo, ?int $triggeredByUserId = null): array
 {
+    finsmart_require_healthy_schema($pdo, ['accounts', 'transactions', 'notifications']);
     $summary = ['credited_accounts' => 0, 'total_interest' => 0.0, 'messages' => []];
 
     $stmt = $pdo->query(
@@ -49,23 +55,30 @@ function run_monthly_interest(PDO $pdo, ?int $triggeredByUserId = null): array
                 continue;
             }
 
-            $newBal = round((float)$acc['balance'] + $interest, 2);
+            $balanceBefore = round((float)$acc['balance'], 2);
+            $newBal        = round($balanceBefore + $interest, 2);
             $pdo->prepare('UPDATE accounts SET balance = ?, last_interest_date = CURDATE() WHERE id = ?')
                 ->execute([$newBal, $accId]);
 
             $ref = generate_reference('INT');
             $pdo->prepare(
-                'INSERT INTO transactions (reference_no, from_account_id, to_account_id, initiated_by, transaction_type, category, amount, fee, balance_after_sender, balance_after_receiver, description, status)
-                 VALUES (?, NULL, ?, ?, ?, ?, ?, 0.00, NULL, ?, ?, ?)'
+                'INSERT INTO transactions (
+                    reference_no, account_id, related_account_id, user_id,
+                    transaction_type, category, amount, fee,
+                    balance_before, balance_after, description,
+                    fraud_risk_status, status, created_at
+                 ) VALUES (?, ?, NULL, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, ?, NOW())'
             )->execute([
                 $ref,
                 $accId,
-                $triggeredByUserId,
-                'interest',
-                'Interest',
+                (int)$acc['user_id'],
+                'deposit',
+                'Others',
                 $interest,
+                $balanceBefore,
                 $newBal,
-                "Monthly Interest Credit ({$acc['interest_rate']}% APY)",
+                mb_substr("Monthly Interest Credit ({$acc['interest_rate']}% APY)", 0, 255),
+                'low',
                 'completed',
             ]);
 
@@ -73,10 +86,10 @@ function run_monthly_interest(PDO $pdo, ?int $triggeredByUserId = null): array
                 $pdo,
                 (int)$acc['user_id'],
                 'Monthly Interest Credited',
-                format_currency($interest) . " earned on {$acc['account_type']} account {$acc['account_number']}.",
+                format_bdt($interest) . " earned on {$acc['account_type']} account {$acc['account_number']}.",
                 'success'
             );
-            log_audit($pdo, $triggeredByUserId, 'CRON_INTEREST_CREDITED', "Credited $" . number_format($interest, 2) . " to {$acc['account_number']}");
+            log_audit($pdo, $triggeredByUserId, 'CRON_INTEREST_CREDITED', "Credited " . format_bdt($interest) . " to {$acc['account_number']}");
 
             $pdo->commit();
             $summary['credited_accounts']++;

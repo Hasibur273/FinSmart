@@ -42,12 +42,16 @@ $eligibleInterestCount = (int)$pdo->query(
        AND (last_interest_date IS NULL OR DATE_FORMAT(last_interest_date, '%Y-%m') < DATE_FORMAT(CURDATE(), '%Y-%m'))"
 )->fetchColumn();
 
-$logs = $pdo->query(
-    'SELECT l.*, u.full_name, u.email
-     FROM audit_logs l
-     LEFT JOIN users u ON u.id = l.user_id
-     ORDER BY l.created_at DESC LIMIT 40'
-)->fetchAll();
+$auditAvailable = finsmart_table_exists($pdo, 'audit_logs');
+$logs = [];
+if ($auditAvailable) {
+    $logs = $pdo->query(
+        'SELECT l.*, u.full_name, u.email
+         FROM audit_logs l
+         LEFT JOIN users u ON u.id = l.user_id
+         ORDER BY l.created_at DESC LIMIT 40'
+    )->fetchAll();
+}
 
 $pageTitle  = 'Cron Operations & Audit Logs';
 $layoutMode = 'portal';
@@ -115,6 +119,11 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="card border-0 shadow-sm rounded-4 p-4">
     <h5 class="fw-bold mb-3">System Security &amp; Audit Trail</h5>
+    <?php if (!$auditAvailable): ?>
+        <div class="alert alert-warning border-0 small mb-0">
+            The <code>audit_logs</code> table is not present yet. Events are still recorded in the PHP error log. Run <code>database/migrate.php</code> to enable database audit trail history.
+        </div>
+    <?php else: ?>
     <div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0 small">
             <thead class="table-light text-muted text-uppercase">
@@ -139,6 +148,7 @@ require_once __DIR__ . '/../includes/header.php';
             </tbody>
         </table>
     </div>
+    <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

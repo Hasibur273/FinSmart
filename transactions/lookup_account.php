@@ -16,13 +16,33 @@ if (!is_logged_in()) {
     exit;
 }
 
+$pdo = getDB();
+finsmart_require_healthy_schema($pdo, ['users', 'accounts']);
+
+// Re-verify caller session status against database so suspended/rejected users cannot query directory
+$callerStmt = $pdo->prepare(
+    'SELECT id, role, approval_status, account_status FROM users WHERE id = ? LIMIT 1'
+);
+$callerStmt->execute([(int)$_SESSION['user']['id']]);
+$caller = $callerStmt->fetch();
+
+if (
+    !$caller
+    || !in_array($caller['role'], ['customer', 'admin'], true)
+    || $caller['approval_status'] !== 'approved'
+    || $caller['account_status'] !== 'active'
+) {
+    http_response_code(403);
+    echo json_encode(['found' => false, 'message' => 'Your account is not authorized to perform account lookups.']);
+    exit;
+}
+
 $accountNumber = strtoupper(trim((string)($_GET['account_number'] ?? '')));
 if ($accountNumber === '' || strlen($accountNumber) < 6) {
     echo json_encode(['found' => false, 'message' => 'Enter a valid FinSmart account number.']);
     exit;
 }
 
-$pdo = getDB();
 $stmt = $pdo->prepare(
     'SELECT a.account_number, a.account_type, a.approval_status AS account_approval, a.status,
             u.full_name, u.approval_status AS user_approval, u.account_status

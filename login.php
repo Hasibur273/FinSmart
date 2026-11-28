@@ -25,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter your password.';
     } else {
         $pdo = getDB();
+        finsmart_require_healthy_schema($pdo, ['users']);
         $stmt = $pdo->prepare(
             'SELECT id, full_name, email, phone, password_hash, role, approval_status, account_status, address, date_of_birth, national_id, last_login_at
              FROM users WHERE email = ? LIMIT 1'
@@ -64,8 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle  = 'Sign In';
-$layoutMode = 'public';
+$pageTitle         = 'Sign In';
+$layoutMode        = 'public';
+$showBrandSubtitle = true;
 require_once __DIR__ . '/includes/header.php';
 ?>
 

@@ -54,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
         $pdo = getDB();
+        finsmart_require_healthy_schema($pdo, ['users', 'accounts']);
         $checkStmt = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
         $checkStmt->execute([$form['email']]);
 

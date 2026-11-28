@@ -50,6 +50,22 @@ class Database
     }
 
     /**
+     * Return sanitized connection metadata (never includes password).
+     *
+     * @return array{driver:string, host:string, port:string, database:string, charset:string}
+     */
+    public static function getConnectionInfo(): array
+    {
+        return [
+            'driver'   => 'mysql',
+            'host'     => DB_HOST,
+            'port'     => DB_PORT,
+            'database' => DB_NAME,
+            'charset'  => DB_CHARSET,
+        ];
+    }
+
+    /**
      * Returns the shared PDO instance and handles connection errors safely
      * without exposing credentials or internal stack traces to end users.
      */
@@ -58,20 +74,27 @@ class Database
         try {
             return self::connectOrThrow();
         } catch (PDOException $e) {
-            error_log('FinSmart DB Connection Error: ' . $e->getMessage());
+            error_log(sprintf(
+                'FinSmart DB Connection Error (host=%s port=%s db=%s): %s',
+                DB_HOST,
+                DB_PORT,
+                DB_NAME,
+                $e->getMessage()
+            ));
 
             if (PHP_SAPI === 'cli') {
-                fwrite(STDERR, 'Database connection failed. Check MySQL service and database "' . DB_NAME . '".' . PHP_EOL);
+                fwrite(STDERR, 'Database connection failed. Check MySQL/MariaDB service on ' . DB_HOST . ':' . DB_PORT . ' and database "' . DB_NAME . '".' . PHP_EOL);
                 exit(1);
             }
 
             http_response_code(500);
             exit(
-                '<div style="font-family:system-ui,-apple-system,sans-serif;max-width:580px;margin:60px auto;padding:28px;border:1px solid #fecaca;background:#fef2f2;border-radius:14px;color:#991b1b;">'
+                '<div style="font-family:system-ui,-apple-system,sans-serif;max-width:620px;margin:60px auto;padding:28px;border:1px solid #fecaca;background:#fef2f2;border-radius:14px;color:#991b1b;">'
                 . '<h2 style="margin-top:0;font-size:20px;">Database Service Unavailable</h2>'
-                . '<p style="margin-bottom:10px;">FinSmart could not establish a secure connection to database <strong>'
-                . htmlspecialchars(DB_NAME, ENT_QUOTES, 'UTF-8') . '</strong>.</p>'
-                . '<p style="margin-bottom:0;font-size:14px;color:#7f1d1d;">Please ensure XAMPP MySQL is running and that <code>database/finsmart.sql</code> has been imported.</p>'
+                . '<p style="margin-bottom:10px;">FinSmart could not connect to database <strong>'
+                . htmlspecialchars(DB_NAME, ENT_QUOTES, 'UTF-8') . '</strong> on <code>'
+                . htmlspecialchars(DB_HOST . ':' . DB_PORT, ENT_QUOTES, 'UTF-8') . '</code>.</p>'
+                . '<p style="margin-bottom:0;font-size:14px;color:#7f1d1d;">Please ensure XAMPP MariaDB/MySQL is running and run <code>database/migrate.php</code> (or check <code>test_db.php</code>).</p>'
                 . '</div>'
             );
         }

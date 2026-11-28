@@ -63,9 +63,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$auditStmt = $pdo->prepare('SELECT * FROM audit_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 10');
-$auditStmt->execute([$user['id']]);
-$logs = $auditStmt->fetchAll();
+$auditAvailable = finsmart_table_exists($pdo, 'audit_logs');
+$logs = [];
+if ($auditAvailable) {
+    $auditStmt = $pdo->prepare('SELECT * FROM audit_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 10');
+    $auditStmt->execute([$user['id']]);
+    $logs = $auditStmt->fetchAll();
+}
 
 $pageTitle  = 'Profile & Security';
 $layoutMode = 'portal';
@@ -150,14 +154,24 @@ require_once __DIR__ . '/../includes/header.php';
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($logs as $log): ?>
+                <?php if (!$auditAvailable): ?>
                     <tr>
-                        <td class="font-mono fw-semibold"><?= e($log['action']) ?></td>
-                        <td><?= e($log['details']) ?></td>
-                        <td class="font-mono text-muted"><?= e($log['ip_address']) ?></td>
-                        <td class="text-muted"><?= e(date('M d, Y H:i', strtotime($log['created_at']))) ?></td>
+                        <td colspan="4" class="text-muted text-center py-3">Audit history table is not initialized yet. Run <code>database/migrate.php</code> to enable detailed security logs.</td>
                     </tr>
-                <?php endforeach; ?>
+                <?php elseif (empty($logs)): ?>
+                    <tr>
+                        <td colspan="4" class="text-muted text-center py-3">No recent security activity recorded.</td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach ($logs as $log): ?>
+                        <tr>
+                            <td class="font-mono fw-semibold"><?= e($log['action']) ?></td>
+                            <td><?= e($log['details']) ?></td>
+                            <td class="font-mono text-muted"><?= e($log['ip_address']) ?></td>
+                            <td class="text-muted"><?= e(date('M d, Y H:i', strtotime($log['created_at']))) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </tbody>
         </table>
     </div>
