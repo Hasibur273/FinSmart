@@ -81,7 +81,8 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
             <h5 class="fw-bold mb-3">Personal &amp; KYC Details</h5>
-            <form method="POST">
+            <div id="profileApiFeedback" class="d-none mb-3" role="alert"></div>
+            <form method="POST" id="profileUpdateForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="update_profile">
                 <div class="mb-3">

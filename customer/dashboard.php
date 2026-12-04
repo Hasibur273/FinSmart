@@ -193,6 +193,10 @@ $activeNav  = 'dashboard';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
+<div id="dashboardSectionRoot" data-expense-month="<?= e($selectedExpenseMonth) ?>">
+<div id="dashboardApiFeedback" class="d-none" role="status" aria-live="polite"></div>
+
+<div id="dashboardLowBalanceWrapper">
 <?php if (!empty($lowBalanceAccounts)): ?>
 <div class="alert alert-danger border border-danger border-start border-4 shadow-sm rounded-4 p-4 mb-4" role="alert" id="lowBalanceAlertBanner">
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
@@ -217,7 +221,9 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 <?php endif; ?>
+</div>
 
+<div id="dashboardBudgetGuardWrapper">
 <?php if (!empty($budgetGuard['exceeded']) || !empty($budgetGuard['warnings'])): ?>
 <div class="alert <?= !empty($budgetGuard['exceeded']) ? 'alert-danger border-danger' : 'alert-warning border-warning' ?> border border-start border-4 shadow-sm rounded-4 p-4 mb-4" role="alert" id="dashboardBudgetGuardAlert">
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
@@ -255,6 +261,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 <?php endif; ?>
+</div>
 
 <!-- Top KPI Cards -->
 <div class="row g-3 g-lg-4 mb-4">
@@ -263,11 +270,11 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="d-flex justify-content-between align-items-start">
                 <div>
                     <div class="small text-white-50 fw-medium">Total Portfolio Balance</div>
-                    <div class="h3 fw-extrabold mt-1 mb-0"><?= e(format_bdt($totalBalance)) ?></div>
+                    <div class="h3 fw-extrabold mt-1 mb-0" id="dashTotalBalance"><?= e(format_bdt($totalBalance)) ?></div>
                 </div>
                 <span class="kpi-icon bg-white bg-opacity-20"><i class="bi bi-wallet2"></i></span>
             </div>
-            <div class="small text-white-50 mt-3"><?= count($accounts) ?> Account(s) &bull; <?= e(ucfirst($user['approval_status'])) ?></div>
+            <div class="small text-white-50 mt-3" id="dashAccountsMeta"><?= count($accounts) ?> Account(s) &bull; <?= e(ucfirst($user['approval_status'])) ?></div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
@@ -275,7 +282,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="d-flex justify-content-between align-items-start">
                 <div>
                     <div class="small text-muted fw-medium">This Month Inflow</div>
-                    <div class="h3 fw-bold text-success mt-1 mb-0"><?= e(format_bdt($monthlyIncome)) ?></div>
+                    <div class="h3 fw-bold text-success mt-1 mb-0" id="dashMonthlyInflow"><?= e(format_bdt($monthlyIncome)) ?></div>
                 </div>
                 <span class="kpi-icon bg-success-subtle text-success"><i class="bi bi-arrow-down-left"></i></span>
             </div>
@@ -287,7 +294,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="d-flex justify-content-between align-items-start">
                 <div>
                     <div class="small text-muted fw-medium">This Month Outflow</div>
-                    <div class="h3 fw-bold text-danger mt-1 mb-0"><?= e(format_bdt($monthlyExpense)) ?></div>
+                    <div class="h3 fw-bold text-danger mt-1 mb-0" id="dashMonthlyOutflow"><?= e(format_bdt($monthlyExpense)) ?></div>
                 </div>
                 <span class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-arrow-up-right"></i></span>
             </div>
@@ -299,7 +306,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="d-flex justify-content-between align-items-start">
                 <div>
                     <div class="small text-muted fw-medium">Active Auto-Transfers</div>
-                    <div class="h3 fw-bold text-dark mt-1 mb-0"><?= $activeScheduledCount ?></div>
+                    <div class="h3 fw-bold text-dark mt-1 mb-0" id="dashActiveScheduledCount"><?= $activeScheduledCount ?></div>
                 </div>
                 <span class="kpi-icon bg-info-subtle text-info-emphasis"><i class="bi bi-calendar2-check"></i></span>
             </div>
@@ -328,10 +335,10 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
                     <h5 class="fw-bold mb-0">Smart Expense Breakdown</h5>
-                    <div class="small text-muted"><?= e($selectedMonthLabel) ?> &bull; Outgoing expenses only</div>
+                    <div class="small text-muted" id="dashExpenseMonthSubtitle"><?= e($selectedMonthLabel) ?> &bull; Outgoing expenses only</div>
                 </div>
-                <form method="GET" action="<?= e(base_url('customer/dashboard.php')) ?>#smartExpenseSection" class="d-flex align-items-center gap-2">
-                    <input type="month" name="expense_month" class="form-control form-control-sm" value="<?= e($selectedExpenseMonth) ?>" onchange="this.form.submit()" aria-label="Select expense month">
+                <form method="GET" action="<?= e(base_url('customer/dashboard.php')) ?>#smartExpenseSection" class="d-flex align-items-center gap-2" id="dashboardExpenseMonthForm">
+                    <input type="month" name="expense_month" id="dashboardExpenseMonthInput" class="form-control form-control-sm" value="<?= e($selectedExpenseMonth) ?>" onchange="this.form.submit()" aria-label="Select expense month">
                 </form>
             </div>
 
@@ -340,23 +347,24 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="col-4">
                     <div class="p-2 px-3 rounded-3 bg-light border">
                         <div class="text-muted" style="font-size: 0.72rem;">Monthly Total</div>
-                        <div class="fw-bold text-danger small"><?= e(format_bdt($monthlyExpenseChartTotal)) ?></div>
+                        <div class="fw-bold text-danger small" id="dashExpenseTotalAmount"><?= e(format_bdt($monthlyExpenseChartTotal)) ?></div>
                     </div>
                 </div>
                 <div class="col-4">
                     <div class="p-2 px-3 rounded-3 bg-light border">
                         <div class="text-muted" style="font-size: 0.72rem;">Expense Txns</div>
-                        <div class="fw-bold text-dark small"><?= $monthlyExpenseTxnCount ?></div>
+                        <div class="fw-bold text-dark small" id="dashExpenseTxnCount"><?= $monthlyExpenseTxnCount ?></div>
                     </div>
                 </div>
                 <div class="col-4">
                     <div class="p-2 px-3 rounded-3 bg-light border">
                         <div class="text-muted" style="font-size: 0.72rem;">Top Category</div>
-                        <div class="fw-bold text-primary small"><?= e($topExpenseCategory ?? 'None') ?></div>
+                        <div class="fw-bold text-primary small" id="dashExpenseTopCategory"><?= e($topExpenseCategory ?? 'None') ?></div>
                     </div>
                 </div>
             </div>
 
+            <div id="dashExpenseBodyWrapper">
             <?php if ($monthlyExpenseChartTotal <= 0): ?>
                 <div class="d-flex flex-column align-items-center justify-content-center text-muted py-5">
                     <i class="bi bi-pie-chart fs-1 mb-2 opacity-50"></i>
@@ -394,6 +402,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
             <?php endif; ?>
+            </div>
         </div>
     </div>
 </div>
@@ -406,7 +415,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <h5 class="fw-bold mb-0">Your Accounts</h5>
                 <a href="<?= e(base_url('customer/accounts.php')) ?>" class="small text-decoration-none fw-semibold">Manage all</a>
             </div>
-            <div class="row g-3">
+            <div class="row g-3" id="dashboardAccountsGrid">
                 <?php foreach ($accounts as $acc): ?>
                     <?php $isAccLow = $acc['status'] !== 'closed' && is_low_balance($acc['balance']); ?>
                     <div class="col-md-6">
@@ -453,6 +462,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <h5 class="fw-bold mb-0">Smart Savings Goals</h5>
                 <a href="<?= e(base_url('customer/goals.php')) ?>" class="small text-decoration-none fw-semibold">+ Manage Goals</a>
             </div>
+            <div id="dashboardGoalsWrapper">
             <?php if (empty($goals)): ?>
                 <div class="text-center text-muted py-4 small">
                     No savings goals yet. <a href="<?= e(base_url('customer/goals.php')) ?>">Create your first goal</a>.
@@ -484,6 +494,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
+            </div>
         </div>
     </div>
 </div>
@@ -507,7 +518,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <th>Status</th>
                 </tr>
             </thead>
-            <tbody class="small">
+            <tbody class="small" id="dashboardRecentTxnsTbody">
                 <?php if (empty($recentTxns)): ?>
                     <tr><td colspan="7" class="text-center text-muted py-4">No transactions recorded yet.</td></tr>
                 <?php else: ?>
@@ -583,6 +594,7 @@ require_once __DIR__ . '/../includes/header.php';
             </table>
         </div>
     <?php endif; ?>
+</div>
 </div>
 
 <script>

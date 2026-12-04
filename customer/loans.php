@@ -75,22 +75,26 @@ $activeNav  = 'loans';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
+<div id="loansSectionRoot" data-loans-available="<?= $loansAvailable ? '1' : '0' ?>">
+<div id="loansApiFeedback" class="d-none" role="status" aria-live="polite"></div>
+
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="card border-0 shadow-sm rounded-4 p-4">
             <h5 class="fw-bold mb-3">My Loan Portfolio</h5>
+            <div id="loansPortfolioWrapper">
             <?php if (!$loansAvailable): ?>
                 <div class="alert alert-warning border-0 small mb-0">The <code>loans</code> table is not initialized yet. Run <code>database/migrate.php</code> to enable Smart Loans.</div>
             <?php elseif (empty($loans)): ?>
-                <div class="text-center text-muted py-5 small">You have no loan applications yet. Use the form on the right to apply.</div>
+                <div class="text-center text-muted py-5 small" id="loansEmptyState">You have no loan applications yet. Use the form on the right to apply.</div>
             <?php else: ?>
-                <div class="d-grid gap-3">
+                <div class="d-grid gap-3" id="loansPortfolioList">
                     <?php foreach ($loans as $l): ?>
                         <?php
                         $repaid = max(0, (float)$l['principal_amount'] - (float)$l['remaining_balance']);
                         $pct = (float)$l['principal_amount'] > 0 ? round(($repaid / (float)$l['principal_amount']) * 100, 1) : 0;
                         ?>
-                        <div class="p-4 rounded-4 border bg-light">
+                        <div class="p-4 rounded-4 border bg-light" data-loan-id="<?= (int)$l['id'] ?>" data-loan-status="<?= e($l['status']) ?>">
                             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                                 <div>
                                     <span class="font-mono fw-bold text-primary"><?= e($l['loan_reference']) ?></span>
@@ -147,6 +151,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
+            </div>
         </div>
     </div>
 
@@ -169,7 +174,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="mb-3">
                     <label class="form-label small fw-semibold">Disbursement Account</label>
-                    <select class="form-select" name="account_id" required>
+                    <select class="form-select" name="account_id" id="loanAccountId" required>
                         <?php foreach ($accounts as $acc): ?>
                             <option value="<?= (int)$acc['id'] ?>"><?= e(ucfirst($acc['account_type'])) ?> (<?= e($acc['account_number']) ?>)</option>
                         <?php endforeach; ?>
@@ -191,12 +196,13 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="mb-4">
                     <label class="form-label small fw-semibold">Loan Purpose</label>
-                    <input type="text" class="form-control" name="purpose" placeholder="e.g. Home solar installation" required>
+                    <input type="text" class="form-control" name="purpose" id="loanPurposeInput" placeholder="e.g. Home solar installation" required>
                 </div>
                 <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold">Submit Application</button>
             </form>
         </div>
     </div>
+</div>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

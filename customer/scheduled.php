@@ -239,33 +239,36 @@ $activeNav  = 'scheduled';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
+<div id="scheduledSectionRoot" data-filter-status="<?= e($filterStatus) ?>">
+<div id="scheduledApiFeedback" class="d-none" role="status" aria-live="polite"></div>
+
 <!-- Summary Metrics -->
 <div class="row g-3 g-lg-4 mb-4">
     <div class="col-sm-6 col-xl-3">
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
             <div class="small text-muted fw-semibold">Pending Scheduled</div>
-            <div class="h3 fw-bold text-primary mt-1 mb-0"><?= $statusCounts['active'] ?></div>
-            <div class="small text-muted mt-1">Total queued: <?= e(format_bdt($pendingAmount)) ?></div>
+            <div class="h3 fw-bold text-primary mt-1 mb-0" id="scheduledActiveCount"><?= $statusCounts['active'] ?></div>
+            <div class="small text-muted mt-1" id="scheduledPendingAmount">Total queued: <?= e(format_bdt($pendingAmount)) ?></div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
             <div class="small text-muted fw-semibold">Executed / Completed</div>
-            <div class="h3 fw-bold text-success mt-1 mb-0"><?= $statusCounts['completed'] ?></div>
+            <div class="h3 fw-bold text-success mt-1 mb-0" id="scheduledCompletedCount"><?= $statusCounts['completed'] ?></div>
             <div class="small text-muted mt-1">Atomic settled transfers</div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
             <div class="small text-muted fw-semibold">Cancelled</div>
-            <div class="h3 fw-bold text-secondary mt-1 mb-0"><?= $statusCounts['cancelled'] ?></div>
+            <div class="h3 fw-bold text-secondary mt-1 mb-0" id="scheduledCancelledCount"><?= $statusCounts['cancelled'] ?></div>
             <div class="small text-muted mt-1">Stopped before execution</div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
             <div class="small text-muted fw-semibold">Failed Attempts</div>
-            <div class="h3 fw-bold <?= $statusCounts['failed'] > 0 ? 'text-danger' : 'text-dark' ?> mt-1 mb-0"><?= $statusCounts['failed'] ?></div>
+            <div class="h3 fw-bold <?= $statusCounts['failed'] > 0 ? 'text-danger' : 'text-dark' ?> mt-1 mb-0" id="scheduledFailedCount"><?= $statusCounts['failed'] ?></div>
             <div class="small text-muted mt-1">e.g. insufficient balance</div>
         </div>
     </div>
@@ -279,7 +282,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <h5 class="fw-bold mb-1">Scheduled Bank Transfers</h5>
                     <p class="text-muted small mb-0">Due transfers are processed securely by FinSmart&rsquo;s background cron processor.</p>
                 </div>
-                <div class="btn-group btn-group-sm" role="group" aria-label="Filter scheduled transfers">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Filter scheduled transfers" id="scheduledFilterGroup">
                     <?php
                     $filterLabels = [
                         'all'       => 'All',
@@ -292,6 +295,7 @@ require_once __DIR__ . '/../includes/header.php';
                         $isCur = ($filterStatus === $fKey);
                     ?>
                         <a href="<?= e(base_url('customer/scheduled.php' . ($fKey === 'all' ? '' : '?status=' . $fKey))) ?>"
+                           data-filter-status="<?= e($fKey) ?>"
                            class="btn <?= $isCur ? 'btn-primary' : 'btn-outline-secondary' ?>">
                             <?= e($fLabel) ?>
                         </a>
@@ -310,7 +314,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <th class="text-end">Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="scheduledTransfersTbody">
                         <?php if (empty($schedules)): ?>
                             <tr>
                                 <td colspan="5" class="text-center text-muted py-5">
@@ -327,7 +331,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     default  => (string)$s['status'],
                                 };
                                 ?>
-                                <tr>
+                                <tr data-schedule-id="<?= (int)$s['id'] ?>">
                                     <td>
                                         <div class="fw-semibold text-dark"><?= e(date('M d, Y', strtotime((string)$s['next_run_date']))) ?></div>
                                         <div class="text-muted" style="font-size: 0.76rem;">
@@ -367,7 +371,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
                                             <?php if (in_array($s['status'], ['active', 'paused'], true)): ?>
                                                 <?php if ($s['frequency'] !== 'once'): ?>
-                                                    <form method="POST" class="m-0">
+                                                    <form method="POST" class="m-0 schedule-toggle-form" data-schedule-id="<?= (int)$s['id'] ?>" data-new-status="<?= $s['status'] === 'active' ? 'paused' : 'active' ?>">
                                                         <?= csrf_field() ?>
                                                         <input type="hidden" name="action" value="toggle_schedule">
                                                         <input type="hidden" name="schedule_id" value="<?= (int)$s['id'] ?>">
@@ -377,14 +381,14 @@ require_once __DIR__ . '/../includes/header.php';
                                                         </button>
                                                     </form>
                                                 <?php endif; ?>
-                                                <form method="POST" class="m-0 needs-confirm" data-confirm="Cancel this pending scheduled transfer?">
+                                                <form method="POST" class="m-0 needs-confirm schedule-cancel-form" data-schedule-id="<?= (int)$s['id'] ?>" data-confirm="Cancel this pending scheduled transfer?">
                                                     <?= csrf_field() ?>
                                                     <input type="hidden" name="action" value="cancel_schedule">
                                                     <input type="hidden" name="schedule_id" value="<?= (int)$s['id'] ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
                                                 </form>
                                             <?php else: ?>
-                                                <form method="POST" class="m-0 needs-confirm" data-confirm="Remove this historical schedule record?">
+                                                <form method="POST" class="m-0 needs-confirm schedule-delete-form" data-schedule-id="<?= (int)$s['id'] ?>" data-confirm="Remove this historical schedule record?">
                                                     <?= csrf_field() ?>
                                                     <input type="hidden" name="action" value="delete_schedule">
                                                     <input type="hidden" name="schedule_id" value="<?= (int)$s['id'] ?>">
@@ -428,7 +432,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <label for="from_account_id" class="form-label small fw-semibold">From Account</label>
                         <select class="form-select" id="from_account_id" name="from_account_id" required>
                             <?php foreach ($accounts as $acc): ?>
-                                <option value="<?= (int)$acc['id'] ?>">
+                                <option value="<?= (int)$acc['id'] ?>" data-balance="<?= e(number_format((float)$acc['balance'], 2, '.', '')) ?>">
                                     <?= e(ucfirst($acc['account_type'])) ?> (<?= e($acc['account_number']) ?>) &mdash; <?= e(format_bdt($acc['balance'])) ?>
                                 </option>
                             <?php endforeach; ?>
@@ -507,6 +511,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <?php endif; ?>
     </div>
+</div>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

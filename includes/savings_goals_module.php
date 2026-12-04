@@ -169,48 +169,52 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
     $totalSaved     = array_reduce($goals, static fn(float $sum, array $g): float => $sum + (float)$g['current_amount'], 0.0);
     ?>
     <!-- Summary KPI Strip -->
+    <div id="goalsSectionRoot" data-form-action="<?= e($formActionUrl) ?>">
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
             <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
                 <div class="small text-muted">Total Goals</div>
-                <div class="h4 fw-bold text-dark mb-0"><?= $totalGoals ?></div>
+                <div class="h4 fw-bold text-dark mb-0" id="goalsTotalCount"><?= $totalGoals ?></div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
                 <div class="small text-muted">Active Goals</div>
-                <div class="h4 fw-bold text-primary mb-0"><?= count($activeGoals) ?></div>
+                <div class="h4 fw-bold text-primary mb-0" id="goalsActiveCount"><?= count($activeGoals) ?></div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
                 <div class="small text-muted">Completed Goals</div>
-                <div class="h4 fw-bold text-success mb-0"><?= count($completedGoals) ?></div>
+                <div class="h4 fw-bold text-success mb-0" id="goalsCompletedCount"><?= count($completedGoals) ?></div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
                 <div class="small text-muted">Total Saved</div>
-                <div class="h4 fw-bold text-dark mb-0"><?= e(format_bdt($totalSaved)) ?></div>
+                <div class="h4 fw-bold text-dark mb-0" id="goalsTotalSaved"><?= e(format_bdt($totalSaved)) ?></div>
             </div>
         </div>
     </div>
+
+    <div id="goalsApiFeedback" class="d-none mb-3" role="alert"></div>
 
     <div id="goals" class="row g-4">
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="fw-bold mb-0">My Savings Goals</h5>
-                    <span class="badge bg-primary-subtle text-primary rounded-pill px-3"><?= $totalGoals ?> goal(s)</span>
+                    <span class="badge bg-primary-subtle text-primary rounded-pill px-3" id="goalsCountPill"><?= $totalGoals ?> goal(s)</span>
                 </div>
 
+                <div id="goalsCardsWrapper">
                 <?php if (empty($goals)): ?>
-                    <div class="text-center text-muted py-5 small">
+                    <div class="text-center text-muted py-5 small" id="goalsEmptyState">
                         <i class="bi bi-piggy-bank fs-1 opacity-50 d-block mb-2"></i>
                         No savings goals yet. Create your first goal using the form on the right.
                     </div>
                 <?php else: ?>
-                    <div class="row g-3">
+                    <div class="row g-3" id="goalsCardsGrid">
                         <?php foreach ($goals as $g): ?>
                             <?php
                             $targetAmt    = round((float)$g['target_amount'], 2);
@@ -219,7 +223,7 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
                             $pct          = $targetAmt > 0 ? min(100.0, round(($savedAmt / $targetAmt) * 100, 1)) : 0.0;
                             $isCompleted  = ($g['status'] === 'completed' || $savedAmt >= $targetAmt);
                             ?>
-                            <div class="col-md-6">
+                            <div class="col-md-6" data-goal-card-id="<?= (int)$g['id'] ?>">
                                 <div class="p-3 rounded-4 border <?= $isCompleted ? 'border-success bg-success-subtle bg-opacity-10' : 'bg-light' ?> h-100 d-flex flex-column justify-content-between">
                                     <div>
                                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
@@ -265,7 +269,7 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
                                     </div>
 
                                     <div>
-                                        <form method="POST" action="<?= e($formActionUrl) ?>" class="mb-2">
+                                        <form method="POST" action="<?= e($formActionUrl) ?>" class="mb-2 goal-add-savings-form">
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="action" value="add_savings">
                                             <input type="hidden" name="goal_id" value="<?= (int)$g['id'] ?>">
@@ -287,7 +291,7 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
                                                 <i class="bi bi-pencil-square me-1"></i>Edit Goal
                                             </button>
 
-                                            <form method="POST" action="<?= e($formActionUrl) ?>" class="m-0 needs-confirm" data-confirm="Delete savings goal '<?= e($g['goal_name']) ?>'?">
+                                            <form method="POST" action="<?= e($formActionUrl) ?>" class="m-0 needs-confirm goal-delete-form" data-confirm="Delete savings goal '<?= e($g['goal_name']) ?>'?">
                                                 <?= csrf_field() ?>
                                                 <input type="hidden" name="action" value="delete_goal">
                                                 <input type="hidden" name="goal_id" value="<?= (int)$g['id'] ?>">
@@ -302,8 +306,10 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
+                </div>
             </div>
 
+            <div id="completedGoalsWrapper">
             <?php if (!empty($completedGoals)): ?>
                 <div class="card border-success border-opacity-50 shadow-sm rounded-4 p-4" id="completedGoalsSection">
                     <h6 class="fw-bold text-success mb-3"><i class="bi bi-trophy-fill me-2"></i>Completed Savings Goals (<?= count($completedGoals) ?>)</h6>
@@ -333,6 +339,7 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
                     </div>
                 </div>
             <?php endif; ?>
+            </div>
         </div>
 
         <!-- Create New Savings Goal Form -->
@@ -343,7 +350,7 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
                 <?php if (empty($accounts)): ?>
                     <div class="alert alert-warning border-0 small mb-0">You need an approved active account before creating a savings goal.</div>
                 <?php else: ?>
-                    <form method="POST" action="<?= e($formActionUrl) ?>">
+                    <form method="POST" action="<?= e($formActionUrl) ?>" id="createGoalForm">
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="create_goal">
                         <div class="mb-3">
@@ -378,7 +385,7 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
     <!-- Edit Goal Modal -->
     <div class="modal fade" id="editGoalModal" tabindex="-1" aria-labelledby="editGoalModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <form method="POST" action="<?= e($formActionUrl) ?>" class="modal-content border-0 shadow-lg rounded-4">
+            <form method="POST" action="<?= e($formActionUrl) ?>" id="editGoalForm" class="modal-content border-0 shadow-lg rounded-4">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="edit_goal">
                 <input type="hidden" name="goal_id" id="editGoalId">
@@ -414,6 +421,7 @@ function render_savings_goals_section(array $goals, array $accounts, string $for
                 </div>
             </form>
         </div>
+    </div>
     </div>
 
     <script>

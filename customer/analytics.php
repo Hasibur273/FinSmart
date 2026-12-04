@@ -125,6 +125,7 @@ require_once __DIR__ . '/../includes/header.php';
             <i class="bi bi-shield-check me-1"></i> Dedicated Budget Guard
         </a>
     </div>
+    <div id="budgetCompareChartBody">
     <?php if (empty($budgets)): ?>
         <div class="text-center text-muted py-4 small">Add monthly category budgets below to see your live spending vs. budget chart.</div>
     <?php else: ?>
@@ -132,6 +133,7 @@ require_once __DIR__ . '/../includes/header.php';
             <canvas id="budgetCompareChart"></canvas>
         </div>
     <?php endif; ?>
+    </div>
 </div>
 
 <!-- Monthly Budget Guard Section (Shared Reusable Module) -->

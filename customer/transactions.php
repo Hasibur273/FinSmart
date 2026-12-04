@@ -96,15 +96,18 @@ $activeNav  = 'transactions';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
+<div id="transactionsSectionRoot" data-customer-name="<?= e($user['full_name']) ?>" data-current-page="<?= (int)$page ?>">
+<div id="transactionsApiFeedback" class="d-none" role="status" aria-live="polite"></div>
+
 <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-    <form method="GET" class="row g-2 g-md-3 align-items-end">
+    <form method="GET" class="row g-2 g-md-3 align-items-end" id="txnFilterForm">
         <div class="col-md-3">
             <label class="form-label small fw-semibold">Search Transaction ID / Ref</label>
-            <input type="text" class="form-control form-control-sm" name="q" value="<?= e($search) ?>" placeholder="#ID, TXN..., DEP..., memo...">
+            <input type="text" class="form-control form-control-sm" id="txnFilterQuery" name="q" value="<?= e($search) ?>" placeholder="#ID, TXN..., DEP..., memo...">
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label small fw-semibold">Account</label>
-            <select class="form-select form-select-sm" name="account_id">
+            <select class="form-select form-select-sm" id="txnFilterAccount" name="account_id">
                 <option value="">All Accounts</option>
                 <?php foreach ($accounts as $acc): ?>
                     <option value="<?= (int)$acc['id'] ?>" <?= $filterAccount === (int)$acc['id'] ? 'selected' : '' ?>>
@@ -115,7 +118,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label small fw-semibold">Type</label>
-            <select class="form-select form-select-sm" name="type">
+            <select class="form-select form-select-sm" id="txnFilterType" name="type">
                 <option value="">All Types</option>
                 <?php foreach (['deposit', 'transfer', 'received'] as $t): ?>
                     <option value="<?= e($t) ?>" <?= $filterType === $t ? 'selected' : '' ?>><?= e(format_txn_type($t)) ?></option>
@@ -124,7 +127,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label small fw-semibold">Status</label>
-            <select class="form-select form-select-sm" name="status">
+            <select class="form-select form-select-sm" id="txnFilterStatus" name="status">
                 <option value="">All Statuses</option>
                 <?php foreach (['completed', 'pending', 'failed', 'reversed'] as $st): ?>
                     <option value="<?= e($st) ?>" <?= $filterStatus === $st ? 'selected' : '' ?>><?= e(ucfirst($st)) ?></option>
@@ -133,11 +136,11 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div class="col-6 col-md-1">
             <label class="form-label small fw-semibold">From</label>
-            <input type="date" class="form-control form-control-sm" name="date_from" value="<?= e($dateFrom) ?>">
+            <input type="date" class="form-control form-control-sm" id="txnFilterDateFrom" name="date_from" value="<?= e($dateFrom) ?>">
         </div>
         <div class="col-6 col-md-1">
             <label class="form-label small fw-semibold">To</label>
-            <input type="date" class="form-control form-control-sm" name="date_to" value="<?= e($dateTo) ?>">
+            <input type="date" class="form-control form-control-sm" id="txnFilterDateTo" name="date_to" value="<?= e($dateTo) ?>">
         </div>
         <div class="col-6 col-md-1 d-grid">
             <button type="submit" class="btn btn-primary btn-sm">Filter</button>
@@ -147,10 +150,10 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="card border-0 shadow-sm rounded-4 p-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div class="small text-muted">Showing <strong><?= count($transactions) ?></strong> of <strong><?= $totalRows ?></strong> transaction(s) &bull; Click any row for full details</div>
+        <div class="small text-muted" id="txnCountSummary">Showing <strong><?= count($transactions) ?></strong> of <strong><?= $totalRows ?></strong> transaction(s) &bull; Click any row for full details</div>
         <div class="d-flex gap-2">
-            <a href="<?= e(base_url('customer/transactions.php')) ?>" class="btn btn-sm btn-light border rounded-pill px-3">Reset</a>
-            <a href="<?= e(base_url('transactions/export_csv.php?' . $exportQuery)) ?>" class="btn btn-sm btn-outline-success rounded-pill px-3">
+            <a href="<?= e(base_url('customer/transactions.php')) ?>" id="txnResetBtn" class="btn btn-sm btn-light border rounded-pill px-3">Reset</a>
+            <a href="<?= e(base_url('transactions/export_csv.php?' . $exportQuery)) ?>" id="txnExportCsvLink" class="btn btn-sm btn-outline-success rounded-pill px-3">
                 <i class="bi bi-download me-1"></i> Export CSV
             </a>
         </div>
@@ -171,7 +174,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
-            <tbody class="small">
+            <tbody class="small" id="txnHistoryTbody">
                 <?php if (empty($transactions)): ?>
                     <tr><td colspan="9" class="text-center text-muted py-4">No matching transactions found.</td></tr>
                 <?php else: ?>
@@ -240,18 +243,21 @@ require_once __DIR__ . '/../includes/header.php';
         </table>
     </div>
 
+    <div id="txnPaginationWrapper">
     <?php if ($totalPages > 1): ?>
         <nav class="mt-4">
             <ul class="pagination pagination-sm justify-content-center mb-0">
                 <?php for ($p = 1; $p <= $totalPages; $p++): ?>
                     <?php $q = http_build_query(array_merge($_GET, ['page' => $p])); ?>
                     <li class="page-item <?= $p === $page ? 'active' : '' ?>">
-                        <a class="page-link" href="?<?= e($q) ?>"><?= $p ?></a>
+                        <a class="page-link" href="?<?= e($q) ?>" data-page="<?= $p ?>"><?= $p ?></a>
                     </li>
                 <?php endfor; ?>
             </ul>
         </nav>
     <?php endif; ?>
+    </div>
+</div>
 </div>
 
 <!-- Transaction Details Modal -->

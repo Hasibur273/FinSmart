@@ -62,6 +62,23 @@ $layoutMode = $layoutMode ?? 'public';
 
 <!-- Bootstrap 5.3 JS Bundle -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<?php if ($layoutMode === 'portal'): ?>
+<!-- FinSmart REST API v1 Client -->
+<script src="<?= e(base_url('assets/js/api-client.js')) ?>"></script>
+<?php if (($authUser['role'] ?? '') === 'customer'): ?>
+<script src="<?= e(base_url('assets/js/portal-nonmonetary.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-goals.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-budgets.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-scheduled.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-loans.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-dashboard.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-transactions.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-deposit.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-withdraw.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-transfer.js')) ?>"></script>
+<script src="<?= e(base_url('assets/js/portal-billpayment.js')) ?>"></script>
+<?php endif; ?>
+<?php endif; ?>
 <!-- Custom FinSmart JS -->
 <script src="<?= e(base_url('assets/js/script.js')) ?>"></script>
 </body>

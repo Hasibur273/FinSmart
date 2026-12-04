@@ -217,8 +217,15 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
     $selectedMonth = $guard['month'];
     $monthLabel    = $guard['month_label'];
     ?>
-    <section id="budget-guard" class="mb-4">
+    <section id="budget-guard"
+             class="mb-4"
+             data-selected-month="<?= e($selectedMonth) ?>"
+             data-form-action="<?= e($formActionUrl) ?>"
+             data-month-action="<?= e($monthSelectActionUrl) ?>">
+        <div id="budgetApiFeedback" class="d-none" role="status" aria-live="polite"></div>
+
         <!-- Budget Exceeded (100%+) & Warning (80%+) Alerts -->
+        <div id="budgetGuardAlertsContainer">
         <?php if (!empty($guard['exceeded'])): ?>
             <div class="alert alert-danger border border-danger border-start border-4 shadow-sm rounded-4 p-4 mb-3" role="alert" id="budgetExceededAlert">
                 <div class="d-flex align-items-start gap-3">
@@ -258,37 +265,38 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
                 </div>
             </div>
         <?php endif; ?>
+        </div>
 
         <!-- Total Monthly Budget & Total Monthly Expenses KPIs -->
         <div class="row g-3 mb-4">
             <div class="col-6 col-md-3">
                 <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
                     <div class="small text-muted">Total Monthly Budget</div>
-                    <div class="h4 fw-bold text-primary mb-0"><?= e(format_bdt($guard['total_budget'])) ?></div>
-                    <div class="text-muted" style="font-size: 0.72rem;"><?= e($monthLabel) ?></div>
+                    <div class="h4 fw-bold text-primary mb-0" id="budgetTotalAmount"><?= e(format_bdt($guard['total_budget'])) ?></div>
+                    <div class="text-muted" id="budgetTotalMonthLabel" style="font-size: 0.72rem;"><?= e($monthLabel) ?></div>
                 </div>
             </div>
             <div class="col-6 col-md-3">
                 <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
                     <div class="small text-muted">Total Monthly Expenses</div>
-                    <div class="h4 fw-bold text-danger mb-0"><?= e(format_bdt($guard['total_expense'])) ?></div>
+                    <div class="h4 fw-bold text-danger mb-0" id="budgetTotalExpense"><?= e(format_bdt($guard['total_expense'])) ?></div>
                     <div class="text-muted" style="font-size: 0.72rem;">Deposits &amp; inflows excluded</div>
                 </div>
             </div>
             <div class="col-6 col-md-3">
                 <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
                     <div class="small text-muted">Remaining Total Budget</div>
-                    <div class="h4 fw-bold text-success mb-0"><?= e(format_bdt($guard['total_remaining'])) ?></div>
+                    <div class="h4 fw-bold text-success mb-0" id="budgetTotalRemaining"><?= e(format_bdt($guard['total_remaining'])) ?></div>
                     <div class="text-muted" style="font-size: 0.72rem;">Across budgeted categories</div>
                 </div>
             </div>
             <div class="col-6 col-md-3">
                 <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
                     <div class="small text-muted">Budget Guard Alerts</div>
-                    <div class="h4 fw-bold <?= !empty($guard['exceeded']) ? 'text-danger' : (!empty($guard['warnings']) ? 'text-warning-emphasis' : 'text-success') ?> mb-0">
+                    <div class="h4 fw-bold <?= !empty($guard['exceeded']) ? 'text-danger' : (!empty($guard['warnings']) ? 'text-warning-emphasis' : 'text-success') ?> mb-0" id="budgetAlertTotalCount">
                         <?= count($guard['warnings']) + count($guard['exceeded']) ?>
                     </div>
-                    <div class="text-muted" style="font-size: 0.72rem;"><?= count($guard['exceeded']) ?> exceeded &bull; <?= count($guard['warnings']) ?> warning</div>
+                    <div class="text-muted" id="budgetAlertBreakdown" style="font-size: 0.72rem;"><?= count($guard['exceeded']) ?> exceeded &bull; <?= count($guard['warnings']) ?> warning</div>
                 </div>
             </div>
         </div>
@@ -299,21 +307,22 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
                 <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <div>
-                            <h5 class="fw-bold mb-0">Monthly Budget Guard &mdash; <?= e($monthLabel) ?></h5>
+                            <h5 class="fw-bold mb-0" id="budgetGuardHeading">Monthly Budget Guard &mdash; <?= e($monthLabel) ?></h5>
                             <div class="small text-muted">Tracks Food, Bills, Education, Shopping &amp; Others against live MySQL expenses</div>
                         </div>
-                        <form method="GET" action="<?= e($monthSelectActionUrl) ?>" class="d-flex align-items-center gap-2">
-                            <input type="month" name="month" class="form-control form-control-sm" value="<?= e($selectedMonth) ?>" onchange="this.form.submit()" aria-label="Select budget month">
+                        <form method="GET" action="<?= e($monthSelectActionUrl) ?>" class="d-flex align-items-center gap-2" id="budgetMonthFilterForm">
+                            <input type="month" name="month" id="budgetMonthFilterInput" class="form-control form-control-sm" value="<?= e($selectedMonth) ?>" onchange="this.form.submit()" aria-label="Select budget month">
                         </form>
                     </div>
 
+                    <div id="budgetRowsWrapper">
                     <?php if (empty($guard['rows'])): ?>
-                        <div class="text-center text-muted py-5 small">
+                        <div class="text-center text-muted py-5 small" id="budgetEmptyState">
                             <i class="bi bi-sliders fs-1 opacity-50 d-block mb-2"></i>
                             No monthly budgets configured for <?= e($monthLabel) ?> yet. Use the form on the right to set category limits.
                         </div>
                     <?php else: ?>
-                        <div class="d-grid gap-3">
+                        <div class="d-grid gap-3" id="budgetRowsGrid">
                             <?php foreach ($guard['rows'] as $row): ?>
                                 <?php
                                 if ($row['guard_state'] === 'exceeded') {
@@ -330,7 +339,7 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
                                     $badgeHtml = '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">On Track</span>';
                                 }
                                 ?>
-                                <div class="p-3 rounded-4 border <?= $borderCls ?>">
+                                <div class="p-3 rounded-4 border <?= $borderCls ?>" data-budget-row-id="<?= $row['id'] ?>">
                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                         <div class="d-flex align-items-center gap-2">
                                             <strong class="text-dark"><?= e($row['category']) ?></strong>
@@ -349,7 +358,7 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
                                                     data-limit="<?= e(number_format($row['budget_limit'], 2, '.', '')) ?>">
                                                 <i class="bi bi-pencil-square me-1"></i>Edit
                                             </button>
-                                            <form method="POST" action="<?= e($formActionUrl) ?>" class="m-0">
+                                            <form method="POST" action="<?= e($formActionUrl) ?>" class="m-0 budget-delete-form" data-budget-id="<?= $row['id'] ?>" data-category="<?= e($row['category']) ?>" data-month="<?= e($selectedMonth) ?>">
                                                 <?= csrf_field() ?>
                                                 <input type="hidden" name="action" value="delete_budget">
                                                 <input type="hidden" name="budget_id" value="<?= $row['id'] ?>">
@@ -384,6 +393,7 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
                             <?php endforeach; ?>
                         </div>
                     <?php endif; ?>
+                    </div>
                 </div>
             </div>
 
@@ -392,7 +402,7 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
                 <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
                     <h5 class="fw-bold mb-1">Set Monthly Budget</h5>
                     <p class="text-muted small mb-3">Configure limits for Food, Bills, Education, Shopping, or Others.</p>
-                    <form method="POST" action="<?= e($formActionUrl) ?>">
+                    <form method="POST" action="<?= e($formActionUrl) ?>" id="saveBudgetForm">
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="save_budget">
                         <div class="mb-3">
@@ -426,7 +436,7 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
     <!-- Edit Budget Modal -->
     <div class="modal fade" id="editBudgetModal" tabindex="-1" aria-labelledby="editBudgetModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <form method="POST" action="<?= e($formActionUrl) ?>" class="modal-content border-0 shadow-lg rounded-4">
+            <form method="POST" action="<?= e($formActionUrl) ?>" id="editBudgetForm" class="modal-content border-0 shadow-lg rounded-4">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="edit_budget">
                 <input type="hidden" name="budget_id" id="editBudgetId">
@@ -437,6 +447,7 @@ function render_monthly_budget_guard_section(array $guard, string $formActionUrl
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
+                    <div id="editBudgetApiFeedback" class="d-none" role="alert" aria-live="polite"></div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Category &amp; Month</label>
                         <input type="text" class="form-control bg-light" id="editBudgetLabel" readonly>

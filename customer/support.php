@@ -61,14 +61,15 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
             <h5 class="fw-bold mb-3">My Support Tickets</h5>
+            <div id="supportTicketsContainer">
             <?php if (!$supportAvailable): ?>
                 <div class="alert alert-warning border-0 small mb-0">Support tickets table is not initialized yet. Run <code>database/migrate.php</code> to enable support tickets.</div>
             <?php elseif (empty($tickets)): ?>
-                <p class="text-muted small mb-0">No support inquiries submitted yet.</p>
+                <p class="text-muted small mb-0" id="supportTicketsEmpty">No support inquiries submitted yet.</p>
             <?php else: ?>
-                <div class="d-grid gap-3">
+                <div class="d-grid gap-3" id="supportTicketsList">
                     <?php foreach ($tickets as $t): ?>
-                        <div class="p-3 rounded-4 border bg-light">
+                        <div class="p-3 rounded-4 border bg-light" data-ticket-id="<?= (int)$t['id'] ?>">
                             <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                 <div>
                                     <span class="badge bg-secondary-subtle text-secondary text-uppercase me-1"><?= e($t['category']) ?></span>
@@ -88,13 +89,15 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
+            </div>
         </div>
     </div>
 
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm rounded-4 p-4">
             <h5 class="fw-bold mb-3">Submit a Support Request</h5>
-            <form method="POST">
+            <div id="supportTicketFeedback" class="d-none mb-3" role="alert"></div>
+            <form method="POST" id="supportTicketForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="create_ticket">
                 <div class="mb-3">
@@ -125,30 +128,40 @@ require_once __DIR__ . '/../includes/header.php';
 <div id="notifications" class="card border-0 shadow-sm rounded-4 p-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="fw-bold mb-0">Notification History</h5>
-        <form method="POST" class="m-0">
+        <form method="POST" class="m-0" id="markAllNotificationsForm">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="mark_all_read">
             <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3">Mark All Read</button>
         </form>
     </div>
+    <div id="notificationsApiFeedback" class="d-none mb-3" role="alert"></div>
+    <div id="supportNotificationsContainer">
     <?php if (empty($notifications)): ?>
         <p class="text-muted small mb-0">No notifications yet.</p>
     <?php else: ?>
-        <div class="list-group list-group-flush">
+        <div class="list-group list-group-flush" id="supportNotificationsList">
             <?php foreach ($notifications as $n): ?>
-                <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-start gap-3">
+                <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-start gap-3"
+                     data-notification-id="<?= (int)$n['id'] ?>"
+                     data-is-read="<?= (int)$n['is_read'] ?>">
                     <div>
                         <div class="fw-semibold small text-dark">
-                            <?php if (!$n['is_read']): ?><span class="badge bg-primary me-1">New</span><?php endif; ?>
+                            <?php if (!$n['is_read']): ?><span class="badge bg-primary me-1 notif-new-badge">New</span><?php endif; ?>
                             <?= e($n['title']) ?>
                         </div>
                         <div class="text-muted small mt-1"><?= e($n['message']) ?></div>
                     </div>
-                    <span class="text-muted small text-nowrap"><?= e(date('M d, H:i', strtotime($n['created_at']))) ?></span>
+                    <div class="d-flex align-items-center gap-2 text-nowrap">
+                        <?php if (!$n['is_read']): ?>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 btn-mark-notif-read d-none" data-notification-id="<?= (int)$n['id'] ?>">Mark Read</button>
+                        <?php endif; ?>
+                        <span class="text-muted small"><?= e(date('M d, H:i', strtotime($n['created_at']))) ?></span>
+                    </div>
                 </div>
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
+    </div>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -46,6 +46,7 @@ $activeNav  = 'transfer';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
+<div id="transferSectionRoot">
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm rounded-4 p-4">
@@ -60,7 +61,8 @@ require_once __DIR__ . '/../includes/header.php';
             <?php if (empty($accounts)): ?>
                 <div class="alert alert-warning border-0 mb-0">You have no approved active accounts available for transfers.</div>
             <?php else: ?>
-                <form method="POST" action="<?= e(base_url('transactions/process.php')) ?>" class="needs-confirm" data-confirm="Confirm sending this fund transfer now?">
+                <div id="transferApiFeedback" class="d-none" role="status" aria-live="polite"></div>
+                <form method="POST" action="<?= e(base_url('transactions/process.php')) ?>" id="transferForm" class="needs-confirm" data-confirm="Confirm sending this fund transfer now?">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="transfer">
                     <input type="hidden" name="return_to" value="customer/transfer.php">
@@ -111,7 +113,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <input type="text" class="form-control" id="description" name="description" maxlength="255" placeholder="e.g. Monthly dinner split">
                     </div>
 
-                    <button type="submit" class="btn btn-primary w-100 py-2 rounded-pill fw-semibold">
+                    <button type="submit" class="btn btn-primary w-100 py-2 rounded-pill fw-semibold" id="transferSubmitBtn">
                         <i class="bi bi-send-fill me-1"></i> Send Transfer Now
                     </button>
                 </form>
@@ -133,7 +135,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <div class="fw-semibold small"><?= e(ucfirst($acc['account_type'])) ?> Account</div>
                                 <div class="font-mono text-muted" style="font-size: 0.78rem;"><?= e($acc['account_number']) ?></div>
                             </div>
-                            <span class="fw-bold small text-primary"><?= e(format_bdt($acc['balance'])) ?></span>
+                            <span class="fw-bold small text-primary" data-own-account-balance-id="<?= (int)$acc['id'] ?>"><?= e(format_bdt($acc['balance'])) ?></span>
                         </button>
                     <?php endforeach; ?>
                 </div>
@@ -165,6 +167,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </div>
     </div>
+</div>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

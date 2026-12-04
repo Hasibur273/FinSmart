@@ -148,28 +148,29 @@ if ($layoutMode === 'portal' && $authUser) {
 
                 <!-- Notifications Dropdown -->
                 <div class="dropdown">
-                    <button class="btn btn-light border rounded-circle position-relative p-2 lh-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+                    <button id="headerNotificationBellBtn" class="btn btn-light border rounded-circle position-relative p-2 lh-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
                         <i class="bi bi-bell fs-6"></i>
-                        <?php if ($unreadCount > 0): ?>
-                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
-                                <?= $unreadCount > 9 ? '9+' : $unreadCount ?>
-                            </span>
-                        <?php endif; ?>
+                        <span id="headerNotificationBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger <?= $unreadCount > 0 ? '' : 'd-none' ?>" style="font-size: 0.65rem;">
+                            <?= $unreadCount > 9 ? '9+' : $unreadCount ?>
+                        </span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0 mt-2" style="width: 320px;">
                         <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
                             <span class="fw-bold small">Notifications</span>
-                            <span class="badge bg-primary-subtle text-primary rounded-pill"><?= $unreadCount ?> unread</span>
+                            <span id="headerNotificationUnreadPill" class="badge bg-primary-subtle text-primary rounded-pill"><?= $unreadCount ?> unread</span>
                         </div>
-                        <div class="list-group list-group-flush" style="max-height: 280px; overflow-y: auto;">
+                        <div id="headerNotificationList" class="list-group list-group-flush" style="max-height: 280px; overflow-y: auto;">
                             <?php if (empty($unreadNotifications)): ?>
                                 <div class="p-4 text-center text-muted small">No notifications yet.</div>
                             <?php else: ?>
                                 <?php foreach ($unreadNotifications as $n): ?>
-                                    <div class="list-group-item px-3 py-2 <?= !$n['is_read'] ? 'bg-light' : '' ?>">
+                                    <div class="list-group-item px-3 py-2 <?= !$n['is_read'] ? 'bg-light' : '' ?>"
+                                         data-notification-id="<?= (int)$n['id'] ?>"
+                                         data-is-read="<?= (int)$n['is_read'] ?>"
+                                         <?= (!$n['is_read'] && ($authUser['role'] ?? '') === 'customer') ? 'role="button" title="Click to mark as read"' : '' ?>>
                                         <div class="d-flex justify-content-between align-items-start gap-2">
                                             <strong class="small text-dark"><?= e($n['title']) ?></strong>
-                                            <?php if (!$n['is_read']): ?><span class="badge bg-primary rounded-circle p-1"></span><?php endif; ?>
+                                            <?php if (!$n['is_read']): ?><span class="badge bg-primary rounded-circle p-1 notif-unread-dot"></span><?php endif; ?>
                                         </div>
                                         <div class="text-muted small mt-1" style="font-size: 0.78rem;"><?= e($n['message']) ?></div>
                                         <div class="text-muted mt-1" style="font-size: 0.7rem;"><?= e(date('M d, H:i', strtotime($n['created_at']))) ?></div>
@@ -188,8 +189,8 @@ if ($layoutMode === 'portal' && $authUser) {
                 <!-- User Profile Dropdown -->
                 <div class="dropdown">
                     <button class="btn btn-light border rounded-pill d-flex align-items-center gap-2 py-1 px-2 pe-3" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <span class="avatar-circle bg-primary text-white fw-bold"><?= e(user_initials($authUser['full_name'])) ?></span>
-                        <span class="d-none d-md-inline small fw-semibold text-dark"><?= e($authUser['full_name']) ?></span>
+                        <span id="headerUserAvatar" class="avatar-circle bg-primary text-white fw-bold"><?= e(user_initials($authUser['full_name'])) ?></span>
+                        <span id="headerUserName" class="d-none d-md-inline small fw-semibold text-dark"><?= e($authUser['full_name']) ?></span>
                         <i class="bi bi-chevron-down small text-muted"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2">
